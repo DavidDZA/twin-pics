@@ -193,7 +193,9 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
   const gpu = await page.evaluate(async () => {
     const g = (navigator as unknown as { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } }).gpu;
     const a = await g?.requestAdapter();
-    return `${navigator.userAgent.match(/Chrome\/\d+/)?.[0]} ; WebGPU ${g ? (a ? `oui, f16 ${a.features.has('shader-f16')}` : 'sans carte') : 'non'} ; mémoire ${(navigator as { deviceMemory?: number }).deviceMemory} Go`;
+    // Page isolée (en-têtes COOP et COEP posés par MainActivity, 0.12.4) : ONNX Runtime calculerait alors sur plusieurs cœurs.
+    const isolated = `isolée ${self.crossOriginIsolated} ; SharedArrayBuffer ${typeof SharedArrayBuffer !== 'undefined'}`;
+    return `${navigator.userAgent.match(/Chrome\/\d+/)?.[0]} ; WebGPU ${g ? (a ? `oui, f16 ${a.features.has('shader-f16')}` : 'sans carte') : 'non'} ; mémoire ${(navigator as { deviceMemory?: number }).deviceMemory} Go ; ${navigator.hardwareConcurrency} cœurs ; ${isolated}`;
   });
   console.log(`::notice title=WebView::${gpu}`);
 });

@@ -81,6 +81,7 @@ export const it: Dict = {
     rescan: 'Rianalizza',
     junkExtra: 'foto inutili',
     clipDevice: (gpu) => (gpu ? 'Foto inutili riconosciute dalla scheda grafica.' : 'Foto inutili riconosciute dal processore, più lento.'),
+    perPhoto: (time) => `${time} a foto.`,
     clipError: 'Non è stato possibile scaricare il modello delle foto inutili: sono servite solo le regole semplici (sfocate, scure, vuote, screenshot).',
   },
   settings: {

@@ -1,6 +1,7 @@
 /**
  * Modèle des photos « similaires » : DINOv2-small, en deux versions selon l'ordinateur.
- * - **carte graphique** (WebGPU, demi-précision `fp16`, 44 Mo) : environ 30 ms par photo ;
+ * - **carte graphique** (WebGPU, demi-précision `fp16`, 44 Mo ; `fp32`, 88 Mo, si elle ne calcule pas en
+ *   demi-précision) : environ 30 ms par photo ;
  * - **processeur** (WebAssembly, quantifié `q8`, 24 Mo) : environ 280 ms par photo et par worker.
  *
  * Mesuré le 21/11/2026 (tools/vitesse) : les deux versions donnent presque les mêmes ressemblances (écart de 0,035
@@ -24,6 +25,31 @@ export async function modelCached(repo: string, file: string): Promise<boolean> 
     return (await cache.keys()).some((r) => r.url.includes(`/${repo}/`) && r.url.endsWith(`/${file}`));
   } catch {
     return false;
+  }
+}
+
+/**
+ * Précision du modèle sur la carte graphique, d'après ce qu'elle sait faire (`features` de l'adaptateur WebGPU) :
+ * demi-précision (`fp16`, deux fois moins lourde) si elle la calcule, sinon pleine précision (`fp32`, 0.12.4 : avant,
+ * le processeur prenait le relais, bien plus lent, surtout dans la WebView d'Android où il n'a qu'un cœur par worker).
+ * `null` : pas de carte graphique utilisable.
+ */
+export function gpuDtype(features: { has(name: string): boolean } | null | undefined): 'fp16' | 'fp32' | null {
+  if (!features) return null;
+  return features.has('shader-f16') ? 'fp16' : 'fp32';
+}
+
+interface GpuNavigator {
+  gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> };
+}
+
+/** La carte graphique (WebGPU) et la précision à lui demander, ou `null`. */
+export async function gpuPrecision(): Promise<'fp16' | 'fp32' | null> {
+  try {
+    const adapter = await (navigator as unknown as GpuNavigator).gpu?.requestAdapter();
+    return gpuDtype(adapter?.features);
+  } catch {
+    return null;
   }
 }
 

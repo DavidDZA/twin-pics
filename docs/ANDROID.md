@@ -4,7 +4,7 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 02/12/2026 (version 0.12.3)
+## État au 02/12/2026 (version 0.12.4)
 
 | Étape | État |
 |---|---|
@@ -13,7 +13,9 @@ minutes sur les comptes choisis.
 | Secrets de signature dans le dépôt `twin-pics` | fait (02/12) ; le mot de passe est celui de `mot-de-passe.txt`, à côté de la clé |
 | Appli dans la Play Console, test interne | fait (02/12, 0.12.1 publiée) ; chaque version suivante : nouvel AAB à importer (§ 3) |
 | Premier essai sur un vrai téléphone, mesures | **en cours** (§ 2) ; 0.12.1 essayée le 02/12 : gel après « Arrêter » (corrigé en 0.12.2), nombre de photos inchangé en décochant un dossier (à éclaircir, ROADMAP « Reprendre ici ») |
-| 0.12.2 essayée le 02/12 (analyse bloquée à 65 photos, photos trop petites dans le tri, nombres pas à jour après une suppression : corrigés en 0.12.3) ; 0.12.3 dans la Play Console | **à faire** par l'utilisateur (§ 3) |
+| 0.12.2 essayée le 02/12 (analyse bloquée à 65 photos, photos trop petites dans le tri, nombres pas à jour après une suppression : corrigés en 0.12.3) | fait |
+| 0.12.3 essayée le 02/12 (grille de deux photos côte à côte en portrait, total de la reconnaissance qui grandit, « Analyser » sous les dossiers : corrigés en 0.12.4 ; reconnaissance très lente : expliquée, ARCHITECTURE § 3.6) | fait |
+| 0.12.4 dans la Play Console, puis relever le temps par photo des résultats (§ 2) | **à faire** par l'utilisateur (§ 3) |
 | Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
@@ -47,7 +49,8 @@ galerie, ou pas du tout), carte SD, bascule clair / sombre, page rouverte par ma
 
 ## 2. Le premier essai : ce qu'on cherche à savoir
 
-Noter, dans la barre du haut des résultats (« Analyse faite en… », « calculées par la carte graphique / le processeur ») :
+Noter, dans la barre du haut des résultats (« Analyse faite en… », « calculées par la carte graphique / le processeur »,
+et depuis la 0.12.4 « n s par photo » après chaque modèle) :
 
 1. une analyse **sans** les deux cases (doublons et règles simples) : nombre de photos, durée, l'appli tient-elle ?
 2. puis avec « Chercher aussi les photos similaires », d'abord sur **un seul dossier** de quelques centaines de photos :
@@ -61,7 +64,7 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
 qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
-Store, sans nouveau lien. La version est celle de `package.json` (0.12.3 → code 1203) : elle doit augmenter à chaque envoi dans la Play Console.
+Store, sans nouveau lien. La version est celle de `package.json` (0.12.4 → code 1204) : elle doit augmenter à chaque envoi dans la Play Console.
 `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe `twin-pics.aab`.
 Les étapes et les erreurs, signature comprise (taille de la clé décodée, longueur du mot de passe, message de
 jarsigner), se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les
@@ -73,6 +76,12 @@ captures et l'AAB sont dans ses artefacts (connexion requise).
   (`android/variables.gradle`). Source : developer.android.com/google/play/requirements/target-sdk.
 - **WebGPU dans la WebView** : annoncé à partir de la version 146 ; `shader-f16`, dont l'appli a besoin, n'est confirmé nulle
   part pour la WebView. Seul un vrai téléphone le dira. Source : annonce « WebGPU Compatibility mode » de blink-dev.
+- **Pas de calcul sur plusieurs cœurs dans la WebView** : ONNX Runtime Web n'en fait que dans une page isolée
+  (`crossOriginIsolated`, en-têtes COOP et COEP), que Chrome sur Android permet et la WebView non (blink-dev, 2020 ; rien de
+  plus récent trouvé). Chaque modèle calcule donc sur un seul cœur : c'est la cause de la lenteur de la reconnaissance
+  (ARCHITECTURE § 3.6). **Essai de la 0.12.4** : `MainActivity` pose quand même ces en-têtes (`isolate`) ; le téléphone
+  simulé dit dans l'annotation « WebView » si la page est isolée (« isolée true / false »). Si oui, ONNX Runtime prend
+  plusieurs cœurs tout seul (et un seul worker par modèle suffit, `modelWorkers`).
 - **Corbeille** : lots de 1 000 par prudence ; la limite exacte d'Android n'a pas été retrouvée dans la documentation.
 - `npx cap sync android` ne touche pas au code natif ; `android/app/src/main/assets/` et `capacitor-cordova-android-plugins/`
   sont regénérés (hors du dépôt).

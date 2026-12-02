@@ -3,13 +3,14 @@
  * phrases (« a photo of a receipt »…, `junk.ts`) pour reconnaître les photos inutiles. Mêmes messages que le modèle
  * des photos similaires (`embed.worker.ts`).
  *
- * Carte graphique (WebGPU, `fp16`, 43 Mo) si possible, sinon processeur (WebAssembly, `fp32`, 86 Mo). Pas de version
+ * Carte graphique (WebGPU, `fp16`, 43 Mo ; `fp32` si elle ne calcule pas en demi-précision) si possible, sinon
+ * processeur (WebAssembly, `fp32`, 86 Mo). Pas de version
  * quantifiée `q8` : mesuré le 22/11/2026, elle donne des résultats faux (des photos de vacances reconnues comme des
  * mèmes à 88 %), alors que `fp16` et `fp32` s'accordent.
  */
 import { AutoProcessor, CLIPVisionModelWithProjection, env, RawImage, type PreTrainedModel, type Processor } from '@huggingface/transformers';
 import { CLIP_MODEL } from './junk';
-import { modelCached } from './model';
+import { gpuPrecision, modelCached } from './model';
 import type { EmbedMessage, EmbedRequest, ModelDevice } from './messages';
 
 env.allowLocalModels = false;
@@ -18,19 +19,6 @@ let processor: Processor | null = null;
 let model: PreTrainedModel | null = null;
 
 const post = (m: EmbedMessage, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
-
-interface GpuNavigator {
-  gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> };
-}
-
-async function gpuWithF16(): Promise<boolean> {
-  try {
-    const adapter = await (navigator as unknown as GpuNavigator).gpu?.requestAdapter();
-    return !!adapter && adapter.features.has('shader-f16');
-  } catch {
-    return false;
-  }
-}
 
 async function create(device: ModelDevice, dtype: 'fp16' | 'fp32'): Promise<void> {
   const cached = await modelCached(CLIP_MODEL, dtype === 'fp16' ? 'vision_model_fp16.onnx' : 'vision_model.onnx');
@@ -64,10 +52,12 @@ async function embed(image: RawImage): Promise<Float32Array> {
 }
 
 async function load(wanted: 'auto' | 'wasm'): Promise<void> {
-  if (wanted === 'auto' && (await gpuWithF16())) {
+  // Sans demi-précision, la carte graphique en pleine précision (le même fichier que le processeur).
+  const gpu = wanted === 'auto' ? await gpuPrecision() : null;
+  if (gpu) {
     try {
-      await create('webgpu', 'fp16');
-      post({ type: 'ready', device: 'webgpu', dtype: 'fp16' });
+      await create('webgpu', gpu);
+      post({ type: 'ready', device: 'webgpu', dtype: gpu });
       return;
     } catch {
       // Carte graphique refusée : le processeur prend le relais.
@@ -89,8 +79,9 @@ self.onmessage = async (e: MessageEvent<EmbedRequest>) => {
   }
   try {
     const { data, width, height } = req.pixels;
+    const start = performance.now();
     const vector = await embed(new RawImage(data, width, height, 4).rgb());
-    post({ type: 'vector', id: req.id, vector }, [vector.buffer]);
+    post({ type: 'vector', id: req.id, vector, ms: performance.now() - start }, [vector.buffer]);
   } catch (err) {
     post({ type: 'failed', id: req.id, error: String(err) });
   }

@@ -572,3 +572,23 @@ body:has(.sorter, .modal-back, .viewer) {
 .sorter-body .aside {
   margin: 6px 0 0;
 }
+
+/*
+ * Grille de deux photos (0.12.4, demandé par l'utilisateur) : en portrait, l'une sous l'autre et sur toute la hauteur,
+ * comme un duel ; en paysage, côte à côte (règles du dessus). Sans défilement : les deux tiennent à l'écran.
+ */
+@media (orientation: portrait) {
+  .grid-photos.pair,
+  .sorter-body.grid .grid-photos.pair {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .sorter-body.grid .grid-photos.pair .pick {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+}

@@ -98,9 +98,15 @@ test('dossiers : décochés, retenus ; plus rien à analyser', async ({ page }, 
   await openPhone(page, 'all');
   const total = page.getByRole('button', { name: /^Analyser/ });
   const before = Number((await total.textContent())!.match(/\d+/)![0]);
-  await page.getByRole('button', { name: 'Dossiers : tous (4)' }).click();
+  // « Analyser » au-dessus de la liste des dossiers, fermée ou ouverte (0.12.4).
+  const toggle = page.getByRole('button', { name: 'Dossiers : tous (4)' });
+  const below = async () => expect((await toggle.boundingBox())!.y).toBeGreaterThan((await total.boundingBox())!.y + (await total.boundingBox())!.height - 1);
+  await below();
+  await toggle.click();
+  await below();
   const list = page.getByTestId('albums');
   await expect(list.getByRole('listitem')).toHaveCount(4);
+  expect((await list.boundingBox())!.y).toBeGreaterThan((await total.boundingBox())!.y);
   await page.screenshot({ path: join(SHOTS, `android-dossiers-${info.project.name}.png`), fullPage: true });
   await noScroll(page);
   await list.getByRole('checkbox', { name: /Animaux/ }).uncheck();

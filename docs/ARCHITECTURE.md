@@ -1,6 +1,7 @@
 # Architecture — comment marche Twin Pics
 
-> **À lire en premier par toute nouvelle session de travail.** État au 25/11/2026 (version 0.12 : première **appli Android**, § 2.3 ; **doublons et photos inutiles
+> **À lire en premier par toute nouvelle session de travail.** État au 02/12/2026 (version 0.12.4 ; vitesse de la
+> reconnaissance au téléphone, § 3.6 ; version 0.12 : première **appli Android**, § 2.3 ; **doublons et photos inutiles
 > séparés**, § 1 ; appli PC, § 2.1 ; habillage, § 2.2 ; tri et suppression, § 4 ; photos inutiles, § 4.3 ; groupes mis
 > de côté et effacement des choix, § 4.4 ; zoom, § 4.5 ; stats et badges, § 4.6). Ce qui reste à faire est dans
 > [ROADMAP.md](ROADMAP.md). L'histoire du projet (pourquoi cette appli, sources des photos,
@@ -110,7 +111,7 @@ src/
     nameDate.ts        date de prise de vue lue dans le nom du fichier (code pur), § 3
     display.ts         chemins affichés à partir du dossier analysé
     scan.ts            l'analyse de bout en bout (base, lecture, workers, modèle, paires)
-    pool.ts            limiter les tâches simultanées (Limiter), faire travailler des workers (WorkerPool)
+    pool.ts            limiter les tâches simultanées (Limiter), faire travailler des workers (WorkerPool), progression de la reconnaissance (PhotoProgress), workers par modèle
     analyze.worker.ts  une photo : EXIF, décodage, dHash, netteté, miniature, SHA-256, entrée du modèle
     embed.worker.ts    le modèle des photos similaires (vecteur de 384 nombres par photo)
     pairs.worker.ts    paires candidates (findPairs) hors de l'interface
@@ -187,7 +188,9 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
   lieu à la lecture, et deux fichiers différents paraîtraient identiques octet pour octet.
 - **Autorisation** : toutes les photos, ou seulement celles choisies (Android 14) ; refusée : bouton vers les réglages.
 - **Dossiers** (`albums.ts`) : tous cochés au départ ; on retient ceux **décochés** (`albums-off`), un nouveau dossier est
-  donc analysé d'office. La galerie est relue à chaque analyse et au retour dans l'appli. HEIC comptées à part.
+  donc analysé d'office. La galerie est relue à chaque analyse et au retour dans l'appli. HEIC comptées à part. Le
+  bouton **« Analyser n photos » est au-dessus** de la liste déroulante des dossiers (0.12.4, demandé par l'utilisateur :
+  le geste principal d'abord ; avant, il était en dessous, poussé vers le bas quand la liste s'ouvrait).
 - **Suppression** (`remover` dans `platform/index.ts`, commun à l'appli PC) : `MediaStore.createTrashRequest`, par lots de
   1 000 (Android demande confirmation à chaque lot) ; récupérables 30 jours. Photos disparues écartées avant (une seule
   ferait refuser toute la demande). Refus : on reste devant le récapitulatif. « Annuler » les sort de la corbeille
@@ -198,15 +201,17 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
 - **Arrêter** : coupe aussi un modèle en cours de chargement (`loadModel` reçoit le signal) ; avant la 0.12.2, l'arrêt
   attendait la fin du téléchargement et de la préparation, ce qui figeait le téléphone.
 - **Écran allumé** pendant l'analyse. Page fermée par Android faute de mémoire : rouverte (ce qui est analysé est en base).
-- **Mémoire** : 3 workers d'analyse au plus (2 si le téléphone a 4 Go ou moins ; une photo de 50 Mpx décodée = 200 Mo), un
-  seul worker par modèle sur le processeur. Les deux recherches à modèle sont **cochées au premier lancement**, comme sur
+- **Mémoire** : 3 workers d'analyse au plus (2 si le téléphone a 4 Go ou moins ; une photo de 50 Mpx décodée = 200 Mo) ;
+  sur le processeur, un worker par modèle, **deux** à partir de 8 Go et 8 cœurs (0.12.4, `modelWorkers` ; chacun garde tout
+  le modèle, 100 à 250 Mo). Les deux recherches à modèle sont **cochées au premier lancement**, comme sur
   PC (demande de l'utilisateur, 02/12/2026) ; le choix de l'utilisateur est retenu ensuite (`opt-similar`, `opt-junk-model`).
-- **Carte graphique** : WebGPU est dans la WebView depuis sa version 146 (début 2026) ; sinon processeur. À mesurer sur un
-  vrai téléphone (celui simulé n'en dit rien).
+- **Carte graphique** : WebGPU est dans la WebView depuis sa version 146 (début 2026) ; sinon processeur. Depuis la 0.12.4,
+  une carte graphique sans demi-précision sert quand même, en pleine précision (`gpuDtype`). À vérifier sur un vrai
+  téléphone (celui simulé n'en dit rien) : la ligne des résultats le dit. Vitesse : § 3.6.
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.12.3 → code 1203). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.12.4 → code 1204). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
@@ -261,12 +266,18 @@ MobileCLIP (photos inutiles, `clip.worker.ts`). Ils reçoivent la même petite v
    Une photo illisible garde `error: 'decode'`.
 6. **Modèles**, au fil de l'analyse : chaque entrée part aussitôt dans DINOv2 (photo datée) et dans MobileCLIP
    (toujours ; une copie quand les deux la veulent, elle est transférée). Au plus 64 entrées
-   en attente (`MODEL_QUEUE`, ≈ 350 Ko chacune) : au-delà, l'analyse attend le modèle. Toutes les photos datées passent
+   en attente (`MODEL_QUEUE`, ≈ 350 Ko chacune) : au-delà, la photo est relue pour lui après l'analyse (étape 3, depuis
+   la 0.12.3 ; avant, l'analyse attendait le modèle). Toutes les photos datées passent
    dans le modèle (on ne sait qu'à la fin lesquelles ont une voisine dans le temps ; sur la carte graphique, ça ne coûte
    presque rien).
 7. **Photos déjà analysées sans vecteur d'un modèle** (option cochée après coup, autre version du modèle) : relues
    une seule fois pour tous les modèles qui leur manquent, en mode `pixels` (décodage seul) ; pour DINOv2, seulement
    celles qui ont une voisine à moins de 30 min (`needsVector`) ; pour MobileCLIP, toutes.
+   **Progression « Reconnaissance des photos »** (`PhotoProgress`, 0.12.4) : comptée **en photos** (une photo vue par les
+   deux modèles compte une fois), sur un total fixe dès le départ : celles confiées aux modèles pendant l'analyse, plus
+   toutes celles à relire, annoncées avant la relecture. Jusqu'à la 0.12.3, le total ne comptait que les passages déjà
+   lancés et grandissait au fil de la relecture (remarque de l'utilisateur au téléphone, 02/12/2026 : « 1/10, puis 10/25,
+   puis 20/40… jusqu'à 80/100, à la fin 100/100 »).
 8. **Paires candidates** (`findPairs`, dans `pairs.worker.ts`) avec les seuils les plus larges des curseurs
    (`LIMITS`) ; ensuite, chaque mouvement de curseur ne fait que `buildGroups` sur ces paires : instantané.
 
@@ -290,13 +301,16 @@ sujet ». Vecteur = jeton CLS (384 nombres), normalisé ; ressemblance = cosinus
 modèle garde le carré central de 224 px). Téléchargé depuis Hugging Face et gardé par le navigateur (Cache Storage) ;
 le moteur WebAssembly d'ONNX Runtime (27 Mo) est servi par le site lui-même.
 
-- **Carte graphique** (WebGPU) si elle calcule en demi-précision (`shader-f16`) : version `fp16` (44 Mo), un worker.
+- **Carte graphique** (WebGPU) : version `fp16` (44 Mo) si elle calcule en demi-précision (`shader-f16`), sinon `fp32`
+  (88 Mo ; 0.12.4, `gpuDtype` : avant, c'était le processeur, bien plus lent), un worker. Même règle pour MobileCLIP.
 - Sinon **processeur** (WebAssembly) : version `q8` (24 Mo), deux workers. `localStorage['model-device'] = 'wasm'`
   force le processeur (tests, dépannage).
 - Un vecteur garde le nom de sa version (`embModel` = `embedId(dtype)`) : changer de version le fait recalculer.
   Les deux versions donnent presque les mêmes ressemblances (écart de 0,035 au plus, § 3.5), mais les seuils sont à
   régler sur la version de la carte graphique.
-- Les résultats disent où le modèle a tourné (« calculées par la carte graphique / le processeur »).
+- Les résultats disent où le modèle a tourné (« calculées par la carte graphique / le processeur ») et, depuis la 0.12.4,
+  le **temps moyen par photo** de chaque modèle (« 850 ms par photo » ; mesuré dans le worker, `ms` du message `vector` ;
+  seulement pour les photos passées dans le modèle cette fois).
 
 Mesures du 20/11 (Node, q8, fonds d'écran de Windows et variantes) : même image décalée de 6 % ou retouchée 0,91 à
 0,98 ; images différentes 0,56 à 0,72 ; deux fonds d'écran du même thème (même composition, autres couleurs) 0,98.
@@ -368,6 +382,43 @@ Appli entière, 60 photos datées de 12 Mpx sur SSD : **372 ms par photo en vers
 rapide). Sur un disque dur, la lecture des fichiers devient la limite (56 Go à ≈ 60 Mo/s ≈ 15 min), lue une seule
 fois au lieu de deux.
 
+### 3.6 Vitesse sur téléphone : la reconnaissance (02/12/2026, 0.12.4)
+
+Retour de l'utilisateur sur la 0.12.3 : l'analyse va bien, mais la **reconnaissance** (les deux modèles) « prend un temps
+fou ». Question posée : atteint-on les limites d'un téléphone pas très puissant ?
+
+**Réponse : pas les limites du téléphone, celles de la WebView.** Dans l'appli Android, les modèles tournent dans la page
+(ONNX Runtime Web), avec trois freins :
+
+1. **Un seul cœur par modèle.** ONNX Runtime Web ne calcule sur plusieurs cœurs que si la page est « isolée »
+   (`crossOriginIsolated`, en-têtes COOP et COEP, qui donnent `SharedArrayBuffer`). Chrome sur Android le permet depuis
+   la version 88 ; **la WebView d'Android ne l'a jamais permis** (pas de COOP : sources Chromium, blink-dev, 2020 ; rien
+   trouvé de plus récent). Chaque worker de modèle calcule donc sur un cœur, alors que le téléphone en a 8.
+2. **Probablement pas de carte graphique.** WebGPU n'est dans la WebView que depuis sa version 146, et le modèle
+   demandait la demi-précision (`shader-f16`), jamais confirmée dans la WebView ; sinon : le processeur. Depuis la
+   0.12.4, une carte graphique sans demi-précision sert quand même (`fp32`).
+3. **WebAssembly** : 1,5 à 3 fois plus lent que le même calcul en code natif (pas d'instructions propres au processeur
+   du téléphone, pas de puce d'IA).
+
+Ordres de grandeur (estimés, pas mesurés sur le téléphone de l'utilisateur) : sur le PC, DINOv2 `q8` prend 280 ms par
+photo sur un cœur (§ 3.5) ; un cœur de téléphone est 2 à 4 fois plus lent (plus encore si Android met le worker sur un
+petit cœur), et MobileCLIP `fp32` sur le processeur est plus lourd que DINOv2 `q8`. D'où **1 à 3 s par photo**, les deux
+modèles tournant en même temps : 100 photos ≈ 2 à 5 min, 1 000 photos ≈ 20 à 50 min, une galerie de 10 000 photos
+plusieurs heures. L'étape « analyse » (décodage, empreintes) utilise déjà 3 workers et passe mieux.
+
+**Fait en 0.12.4** (sans changer de moteur) : temps par photo affiché dans les résultats (ce que le téléphone donne
+vraiment) ; carte graphique sans demi-précision utilisée ; deux workers par modèle sur un téléphone de 8 Go et 8 cœurs
+(environ deux fois plus vite, si la mémoire suit) ; progression juste (§ 3, étape 7). **Essai** : `MainActivity` pose les
+en-têtes COOP et COEP sur toutes les pages de l'appli ; le téléphone simulé dit si la WebView les suit
+(`crossOriginIsolated`, annotation « WebView » du workflow) ; si oui, ONNX Runtime calcule sur plusieurs cœurs sans rien
+changer d'autre.
+
+**La vraie solution : un moteur natif** (ROADMAP § 5, point 3) : ONNX Runtime pour Android, appelé par le module Java
+comme la galerie, hors de la WebView. Plusieurs cœurs (XNNPACK, 4 fils), la carte graphique ou la puce d'IA (NNAPI) ;
+décodage réduit par Android (`ImageDecoder`, lit aussi le HEIC). Gain attendu : **5 à 10 fois** sur le processeur, plus
+avec la puce d'IA. Coût : 10 à 20 Mo de plus dans l'appli, les mêmes fichiers de modèles (téléchargés par Java), du code
+Java à écrire et à essayer sur le téléphone simulé. À décider avec l'utilisateur, après la mesure de la 0.12.4.
+
 ## 4. Tri et suppression
 
 Demandé le 22/11/2026 : deux façons de trier, une pour le PC (plus de place) et une pour le téléphone, avec un bouton
@@ -380,7 +431,8 @@ supprimer ; les suppressions faites à la fin, en une fois.
   Bouton **« Affichage : Grille | Duels »** (retenu : `sort-view` ; par défaut, duels si l'écran est tactile ou petit,
   grille sinon). « Retour aux groupes » ferme.
 - **Grille** : tout le groupe à l'écran, aussi grand que possible (2 colonnes jusqu'à 4 photos, 3 jusqu'à 9, puis 4 ;
-  les lignes se partagent la hauteur), la suggestion gardée et les autres à supprimer (`suggestionOnly`). Un clic sur
+  les lignes se partagent la hauteur ; **deux photos** : l'une sous l'autre sur toute la hauteur quand l'écran est en
+  portrait, comme un duel, côte à côte en paysage — classe `pair`, 0.12.4, demandé par l'utilisateur), la suggestion gardée et les autres à supprimer (`suggestionOnly`). Un clic sur
   une photo change son choix (cadre vert plein « ✓ Gardée » / rouge pointillé « ✕ À supprimer », photo pâlie) ;
   touches 1 à 9 et Entrée ; **« Plein écran »**, posé sur chaque photo (sous la photo au téléphone, en grille), ouvre
   la visionneuse (où le choix se change aussi). Boutons « Garder la
@@ -555,6 +607,13 @@ durées par `Intl` (`bytes`, `duration`).
   `pool.test.ts` : `tryAcquire` ; téléphone : barre d'une ligne, photos du duel ≥ 70 % de la hauteur, nom posé sur la
   photo, aide cachée après le premier choix, « Plus d'actions » replié (sur PC : tout affiché) ; Android (fausse
   galerie) : nombres de photos à jour après une suppression. Chacun de ces tests échoue sans la correction.
+- **0.12.4** : `recognition.test.ts` — progression de la reconnaissance (100 photos relues : 0 / 100 dès le départ, total
+  qui ne bouge jamais ; photo des deux modèles comptée une fois ; photo finie pour un modèle puis relue pour l'autre ;
+  photo illisible), workers par modèle (carte graphique, PC, téléphone selon mémoire et cœurs), précision sur la carte
+  graphique (`fp16` / `fp32` / rien), temps par photo (`shortTime`). Playwright : grille de deux photos l'une sous l'autre
+  en portrait (≥ 55 % de la hauteur, sans défilement), côte à côte en paysage et sur PC, trois photos sans changement ;
+  Android (fausse galerie) : « Analyser n photos » au-dessus de la liste des dossiers, fermée et ouverte ; avec
+  `E2E_MODELE=1` : totaux montrés pendant la reconnaissance tous égaux, temps par photo affiché.
 - **Mis de côté** (`ignored.test.ts`) : par un bouton, ou par le tri (tout gardé, gardé en partie, nouvelle photo, tris
   différents).
 - **Tri** (`choices.test.ts`) : suggestion seule par défaut, en garder plusieurs ou aucune, groupe trié ou non, choix

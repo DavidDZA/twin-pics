@@ -309,6 +309,37 @@ test('téléphone : les photos d’abord ; PC : tout reste affiché', async ({ p
   }
 });
 
+test('grille de deux photos : l’une sous l’autre en portrait, côte à côte en paysage', async ({ page, isMobile }, info) => {
+  await analyze(page);
+  await openSorter(page, 'Grille');
+  const s = sorter(page);
+  await expect(s.getByText('Groupe 1 sur 2')).toBeVisible();
+  const picks = s.locator('.grid-photos.pair .pick');
+  await expect(picks).toHaveCount(2);
+  const boxes = async () => [(await picks.nth(0).boundingBox())!, (await picks.nth(1).boundingBox())!];
+  if (isMobile) {
+    // Portrait : comme un duel, les deux photos sur l'essentiel de la hauteur, sans défilement.
+    const [a, b] = await boxes();
+    expect(b.y).toBeGreaterThan(a.y + a.height - 1);
+    expect(Math.abs(a.x - b.x)).toBeLessThan(2);
+    const height = page.viewportSize()!.height;
+    expect(a.height + b.height).toBeGreaterThan(height * 0.55);
+    expect(b.y + b.height).toBeLessThanOrEqual(height);
+    await page.screenshot({ path: join(SHOTS, `grille-deux-portrait-${info.project.name}.png`) });
+    await page.setViewportSize({ width: 760, height: 393 });
+    await expect.poll(async () => (await boxes())[1].x).toBeGreaterThan(300);
+  }
+  // Paysage (téléphone tourné, ou PC) : côte à côte.
+  const [a, b] = await boxes();
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+  expect(b.x).toBeGreaterThan(a.x + a.width - 1);
+  await page.screenshot({ path: join(SHOTS, `grille-deux-paysage-${info.project.name}.png`) });
+  // Un groupe de trois photos garde la grille habituelle.
+  await s.getByRole('button', { name: 'Passer' }).click();
+  await expect(s.getByText('Groupe 2 sur 2')).toBeVisible();
+  await expect(s.locator('.grid-photos.pair')).toHaveCount(0);
+});
+
 test.describe('téléphone en paysage', () => {
   test.skip(({ isMobile }) => !isMobile, 'téléphone seulement');
 

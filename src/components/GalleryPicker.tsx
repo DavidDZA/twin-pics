@@ -54,6 +54,14 @@ export function GalleryPicker({ gallery, onAnalyze }: { gallery: GalleryState; o
           </button>
         </div>
       )}
+      {/* « Analyser » d'abord, au-dessus de la liste des dossiers (0.12.4, demandé par l'utilisateur) : le geste principal. */}
+      {albums.length > 0 && (
+        <div className="start-actions">
+          <button className="primary" onClick={onAnalyze} disabled={!count}>
+            {T.android.analyze(num(count), count)}
+          </button>
+        </div>
+      )}
       {albums.length > 0 && (
         <div className="albums">
           <button className="albums-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -89,13 +97,6 @@ export function GalleryPicker({ gallery, onAnalyze }: { gallery: GalleryState; o
         </div>
       )}
       {gallery.ready && !albums.length && <p className="muted">{T.android.empty}</p>}
-      {albums.length > 0 && (
-        <div className="start-actions">
-          <button className="primary" onClick={onAnalyze} disabled={!count}>
-            {T.android.analyze(num(count), count)}
-          </button>
-        </div>
-      )}
     </>
   );
 }

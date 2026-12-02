@@ -79,6 +79,7 @@ export const de: Dict = {
     rescan: 'Neu starten',
     junkExtra: 'unnütze Fotos',
     clipDevice: (gpu) => (gpu ? 'Unnütze Fotos von der Grafikkarte erkannt.' : 'Unnütze Fotos vom Prozessor erkannt, langsamer.'),
+    perPhoto: (time) => `${time} pro Foto.`,
     clipError: 'Das Modell für unnütze Fotos konnte nicht geladen werden: Nur die einfachen Regeln (unscharf, dunkel, leer, Screenshots) wurden genutzt.',
   },
   settings: {

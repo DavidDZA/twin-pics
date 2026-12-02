@@ -4,7 +4,7 @@ Retrouver les photos en double et garder la meilleure. Tout se passe **sur l'app
 envoyée sur un serveur. Gratuit, sans publicité, open source. En 6 langues (français, anglais, espagnol, allemand,
 italien, portugais du Brésil), selon l'appareil ou au choix.
 
-**État : appli PC** (version 0.12.3, 02/12/2026) : une appli Windows avec deux fonctions séparées, les **doublons** et les
+**État : appli PC** (version 0.12.4, 02/12/2026) : une appli Windows avec deux fonctions séparées, les **doublons** et les
 **photos inutiles** (floues, ratées, captures d'écran, documents…) d'un ou plusieurs dossiers. Elle les fait trier (garder une photo,
 plusieurs ou aucune) et supprime ce qui doit l'être, après un récapitulatif. Le site web reste là pour essayer (il
 trouve et trie, il ne supprime pas). L'**appli Android** est en essai (pas encore sur le Play Store) : la galerie du téléphone,
@@ -29,7 +29,7 @@ proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
 
 ## Utilisation
 
-1. **Appli PC** : télécharger `Twin.Pics.0.12.3.exe` dans les
+1. **Appli PC** : télécharger `Twin.Pics.0.12.4.exe` dans les
    [*Releases*](https://github.com/DavidDZA/twin-pics/releases/latest). Rien à installer : la première ouverture se
    décompresse (une barre, 10 à 35 s), les suivantes sont immédiates (l'appli reste dans
    `%LOCALAPPDATA%\Twin Pics Portable`). Windows peut afficher « Windows a protégé votre ordinateur » (appli non
@@ -47,7 +47,7 @@ proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
    récapitulatif habituel (qui compte ce qui part de chaque dossier). Les groupes déjà triés à la main ne sont pas touchés.
 4. **Trier les doublons**, groupe par groupe. Par défaut on ne garde que la suggestion ; on peut en garder plusieurs,
    ou aucune. Deux façons, au choix (bouton « Affichage ») :
-   - **Grille** (PC) : tout le groupe à l'écran ; un clic sur une photo la garde ou la supprime (touches 1 à 9,
+   - **Grille** (PC) : tout le groupe à l'écran (deux photos : l'une sous l'autre si l'écran est en hauteur, côte à côte sinon) ; un clic sur une photo la garde ou la supprime (touches 1 à 9,
      Entrée pour valider) ; « Garder la suggestion », « Tout garder », « Tout supprimer », « Passer » ;
    - **Duels** (téléphone) : deux photos à la fois, on touche celle qu'on préfère, la gagnante affronte la suivante ;
      à la fin, le résumé du groupe permet d'en garder d'autres avant de valider. Un groupe de deux photos va
@@ -70,7 +70,10 @@ proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
 
 ### Sur Android
 
-Android 11 ou plus. « Autoriser l'accès à mes photos », choisir les dossiers de la galerie (tous au départ), « Analyser ».
+Android 11 ou plus. « Autoriser l'accès à mes photos », « Analyser n photos » (en haut), et au besoin choisir les
+dossiers de la galerie juste en dessous (tous au départ). La reconnaissance (photos similaires, documents) est bien plus
+lente qu'au PC : dans l'appli Android, chaque modèle ne calcule que sur un cœur du téléphone (docs/ARCHITECTURE.md § 3.6) ;
+les résultats disent le temps par photo.
 Le tri se fait en duels et en swipe (la grille reste possible), en portrait ou en paysage, avec le plus de place
 possible pour les photos (les actions rares sous « Plus d'actions »). Les photos supprimées vont dans la
 **corbeille du téléphone** (30 jours), après la confirmation d'Android. L'écran reste allumé pendant l'analyse. Comme sur PC,

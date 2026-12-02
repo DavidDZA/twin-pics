@@ -12,6 +12,8 @@ import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import java.util.HashMap;
+import java.util.Map;
 
 /** L'appli Android : le site construit (dist/) dans une WebView, et la galerie du téléphone (GalleryPlugin). */
 public class MainActivity extends BridgeActivity {
@@ -61,7 +63,23 @@ public class MainActivity extends BridgeActivity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             WebResourceResponse photo = Gallery.photo(MainActivity.this, request.getUrl());
-            return photo != null ? photo : super.shouldInterceptRequest(view, request);
+            return isolate(photo != null ? photo : super.shouldInterceptRequest(view, request));
+        }
+
+        /**
+         * Essai de la 0.12.4 : page « isolée » (COOP + COEP), seule façon pour ONNX Runtime Web de calculer sur plusieurs
+         * cœurs. Les sources de 2020 disent que la WebView l'ignore ; le téléphone simulé dit ce qu'il en est
+         * (crossOriginIsolated, e2e-android). Sans effet si la WebView l'ignore. Les modèles viennent de Hugging Face en
+         * CORS : permis par require-corp.
+         */
+        private WebResourceResponse isolate(WebResourceResponse res) {
+            if (res == null) return null;
+            Map<String, String> headers = new HashMap<>();
+            if (res.getResponseHeaders() != null) headers.putAll(res.getResponseHeaders());
+            headers.put("Cross-Origin-Opener-Policy", "same-origin");
+            headers.put("Cross-Origin-Embedder-Policy", "require-corp");
+            res.setResponseHeaders(headers);
+            return res;
         }
 
         /** Page fermée par Android (mémoire) : on la rouvre au lieu de planter ; ce qui est analysé est en base. */

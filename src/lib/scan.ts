@@ -25,7 +25,7 @@ import { nameTime } from './nameDate';
 import { DEVICE_KEY, embedId } from './model';
 import { clipId } from './junk';
 import { QUALITY_VERSION } from './quality';
-import { Limiter, WorkerPool } from './pool';
+import { Limiter, modelWorkers, PhotoProgress, WorkerPool } from './pool';
 import { android } from '../platform/android';
 
 /**
@@ -67,6 +67,9 @@ export interface ScanResult {
   /** Où a tourné MobileCLIP ; s'il n'a pas pu être chargé. */
   clipDevice?: ModelDevice;
   clipError?: string;
+  /** Temps moyen d'un passage dans chaque modèle (ms par photo), pour les photos vues cette fois. */
+  similarMs?: number;
+  clipMs?: number;
   seconds: number;
 }
 
@@ -193,12 +196,13 @@ async function loadModel(
     });
   const first = await start(forcedDevice());
   const workers = [first.worker];
-  // Pas de second worker sur un téléphone : chacun garde tout le modèle en mémoire.
-  if (first.device === 'wasm' && !android) {
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory;
+  for (let i = 1; i < modelWorkers(first.device, !!android, memory, navigator.hardwareConcurrency, self.crossOriginIsolated); i++) {
     try {
       workers.push((await start('wasm')).worker);
     } catch {
       // Un seul worker : plus lent, mais ça marche (arrêté : le premier est coupé avec les autres, plus bas).
+      break;
     }
   }
   return { pool: new WorkerPool(workers), id: idOf(first.dtype), device: first.device };
@@ -210,6 +214,9 @@ interface Slot {
   model: Model | null;
   error?: string;
   bytes: { loaded: number; total: number; cached: boolean };
+  /** Temps passé dans le modèle et nombre de photos : la vitesse affichée dans les résultats. */
+  ms: number;
+  count: number;
 }
 
 export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanResult> {
@@ -248,7 +255,7 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     onProgress(downloading ? { phase: 'model', done: loaded, total } : { phase: 'loading', done: 0, total: 0 });
   };
   const slot = (load: (onBytes: (l: number, t: number, cached: boolean) => void) => Promise<Model>): Slot => {
-    const s: Slot = { promise: Promise.resolve(null), model: null, bytes: { loaded: 0, total: 0, cached: false } };
+    const s: Slot = { promise: Promise.resolve(null), model: null, bytes: { loaded: 0, total: 0, cached: false }, ms: 0, count: 0 };
     s.promise = load((loaded, total, cached) => {
       s.bytes = { loaded, total, cached };
       showBytes();
@@ -309,9 +316,11 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
 
   // Un modèle, pour une photo. Pendant l'analyse (`wait` faux) : seulement s'il est prêt et que la file a de la place,
   // sinon la photo est relue après (elle n'est pas dans `sent`). Après l'analyse : attend son tour.
-  let vectorsAsked = 0;
-  let vectorsDone = 0;
+  const reco = new PhotoProgress();
   let analysisDone = false;
+  const showReco = () => {
+    if (analysisDone && !signal.aborted && !waitingForModel) onProgress({ phase: 'similar', done: reco.done, total: reco.total });
+  };
   const modelJobs: Promise<void>[] = [];
   const sentDino = new Set<string>();
   const sentClip = new Set<string>();
@@ -319,20 +328,22 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     if (wait) await modelQueue.acquire();
     else if (!s.model || !modelQueue.tryAcquire()) return;
     sent.add(row.key);
-    vectorsAsked++;
+    reco.start(row.key);
     const job = (async () => {
       try {
         const m = await s.promise;
         if (!m || signal.aborted) return;
         const msg = await m.pool.call({ type: 'embed', id: 0, pixels }, [pixels.data.buffer]);
         if (msg.type === 'vector') {
+          s.ms += msg.ms;
+          s.count++;
           save(row, msg.vector, m.id);
           pendingRows.push(row);
         }
       } finally {
-        vectorsDone++;
         modelQueue.release();
-        if (analysisDone && !signal.aborted && !waitingForModel) onProgress({ phase: 'similar', done: vectorsDone, total: vectorsAsked });
+        reco.end(row.key);
+        showReco();
       }
     })();
     modelJobs.push(job.catch(() => undefined));
@@ -391,15 +402,22 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
       const dinoMissing = new Set(dino?.model ? needsVector([...rows.values()]).filter((r) => r.embModel !== dino.model!.id && !sentDino.has(r.key)).map((r) => r.key) : []);
       const clipMissing = new Set(clip?.model ? [...rows.values()].filter((r) => !r.error && r.clipModel !== clip.model!.id && !sentClip.has(r.key)).map((r) => r.key) : []);
       const missing = [...rows.values()].filter((r) => dinoMissing.has(r.key) || clipMissing.has(r.key));
-      onProgress({ phase: 'similar', done: vectorsDone, total: vectorsAsked + dinoMissing.size + clipMissing.size });
+      // Toutes les photos à relire comptent dès maintenant : le total ne bouge plus (avant la 0.12.4, il grandissait).
+      for (const row of missing) reco.start(row.key);
+      showReco();
       await Promise.all(
         missing.map((row) =>
           inFlight.run(async () => {
-            if (signal.aborted) throw abortError();
-            const buffer = await read(row).catch(() => null);
-            if (!buffer) return;
-            const res = await analyzers.call({ id: 0, buffer, mode: 'pixels', needSha: false, wantPixels: 'all' }, [buffer]);
-            if (res.pixels) await toModels(row, res.pixels, dinoMissing.has(row.key), clipMissing.has(row.key), true);
+            try {
+              if (signal.aborted) throw abortError();
+              const buffer = await read(row).catch(() => null);
+              if (!buffer) return;
+              const res = await analyzers.call({ id: 0, buffer, mode: 'pixels', needSha: false, wantPixels: 'all' }, [buffer]);
+              if (res.pixels) await toModels(row, res.pixels, dinoMissing.has(row.key), clipMissing.has(row.key), true);
+            } finally {
+              reco.end(row.key);
+              showReco();
+            }
           }),
         ),
       );
@@ -437,6 +455,8 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     modelError: dino?.error,
     clipDevice: clip?.model?.device,
     clipError: clip?.error,
+    similarMs: dino?.count ? dino.ms / dino.count : undefined,
+    clipMs: clip?.count ? clip.ms / clip.count : undefined,
     seconds: (performance.now() - start) / 1000,
   };
 }

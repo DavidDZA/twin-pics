@@ -83,6 +83,7 @@ export const fr = {
     rescan: 'Relancer',
     junkExtra: 'photos inutiles',
     clipDevice: (gpu: boolean): string => (gpu ? 'Photos inutiles reconnues par la carte graphique.' : 'Photos inutiles reconnues par le processeur, plus lent.'),
+    perPhoto: (time: string): string => `${time} par photo.`,
     clipError: 'Le modèle des photos inutiles n’a pas pu être téléchargé : seules les règles simples (floues, sombres, vides, captures) ont servi.',
   },
   settings: {

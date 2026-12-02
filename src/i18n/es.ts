@@ -82,6 +82,7 @@ export const es: Dict = {
     rescan: 'Volver a analizar',
     junkExtra: 'fotos inútiles',
     clipDevice: (gpu) => (gpu ? 'Fotos inútiles reconocidas por la tarjeta gráfica.' : 'Fotos inútiles reconocidas por el procesador, más lento.'),
+    perPhoto: (time) => `${time} por foto.`,
     clipError: 'No se pudo descargar el modelo de fotos inútiles: solo se usaron las reglas simples (borrosas, oscuras, vacías, capturas).',
   },
   settings: {

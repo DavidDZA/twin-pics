@@ -54,6 +54,7 @@ export type EmbedMessage =
   /** `cached` : le modèle est déjà sur l'appareil, rien n'est téléchargé. */
   | { type: 'progress'; loaded: number; total: number; cached: boolean }
   | { type: 'ready'; device: ModelDevice; dtype: string }
-  | { type: 'vector'; id: number; vector: Float32Array }
+  /** `ms` : temps passé dans le modèle pour cette photo (vitesse affichée dans les résultats). */
+  | { type: 'vector'; id: number; vector: Float32Array; ms: number }
   | { type: 'failed'; id: number; error: string }
   | { type: 'error'; error: string };

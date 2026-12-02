@@ -80,6 +80,7 @@ export const en: Dict = {
     rescan: 'Run again',
     junkExtra: 'useless photos',
     clipDevice: (gpu) => (gpu ? 'Useless photos recognized by the graphics card.' : 'Useless photos recognized by the processor, slower.'),
+    perPhoto: (time) => `${time} per photo.`,
     clipError: 'The useless-photo model couldn’t be downloaded: only the simple rules (blurry, dark, empty, screenshots) were used.',
   },
   settings: {

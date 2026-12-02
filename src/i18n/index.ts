@@ -91,6 +91,13 @@ export function duration(seconds: number, locale = LOCALE): string {
   return part(sec, 'second');
 }
 
+/** Temps court, par photo (« 850 ms », « 1,4 s »). */
+export function shortTime(ms: number, locale = LOCALE): string {
+  const unit = (v: number, u: 'millisecond' | 'second', digits: number) =>
+    new Intl.NumberFormat(locale, { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: digits }).format(v);
+  return ms < 1000 ? unit(Math.round(ms), 'millisecond', 0) : unit(ms / 1000, 'second', ms < 10_000 ? 1 : 0);
+}
+
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 const dayFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' });
 export const day = (ms: number) => dayFormat.format(ms);

@@ -120,3 +120,51 @@ export class WorkerPool<Req, Res> {
     this.queue = [];
   }
 }
+
+/**
+ * Progression de la reconnaissance (modèles), **en photos** : une photo peut passer dans les deux modèles, et n'est
+ * finie que quand plus aucun ne l'attend. Le total est connu d'avance : les photos confiées aux modèles pendant
+ * l'analyse, plus toutes celles à relire pour eux, annoncées (`start`) avant de commencer à les relire. Jusqu'à la
+ * 0.12.3, le total ne comptait que les passages déjà lancés : il grandissait au fil de la relecture (1/10, 10/25,
+ * 20/40… 100/100).
+ */
+export class PhotoProgress {
+  private left = new Map<string, number>();
+  private finished = 0;
+
+  /** Une photo part dans un modèle, ou va être relue pour eux. */
+  start(key: string): void {
+    const n = this.left.get(key);
+    if (n === 0) this.finished--; // Finie pour un modèle, attendue par l'autre : de nouveau à faire.
+    this.left.set(key, (n ?? 0) + 1);
+  }
+
+  /** Un modèle a fini cette photo (ou sa relecture est faite, réussie ou non). */
+  end(key: string): void {
+    const n = Math.max(0, (this.left.get(key) ?? 1) - 1);
+    this.left.set(key, n);
+    if (n === 0) this.finished++;
+  }
+
+  get done(): number {
+    return this.finished;
+  }
+
+  get total(): number {
+    return this.left.size;
+  }
+}
+
+/**
+ * Workers par modèle. Carte graphique : un seul. Processeur : deux sur PC (deux fois plus rapide à deux). Téléphone :
+ * chaque worker garde tout le modèle en mémoire (100 à 250 Mo) et la WebView d'Android ne calcule que sur **un cœur
+ * par worker** (pas d'isolation cross-origin, donc pas de calcul en parallèle dans ONNX Runtime) : un seul, deux à partir
+ * de 8 Go de mémoire et 8 cœurs (0.12.4). Page isolée (`isolated`, si la WebView accepte les en-têtes de MainActivity) :
+ * ONNX Runtime calcule déjà sur plusieurs cœurs dans chaque worker, un seul suffit.
+ */
+export function modelWorkers(device: 'webgpu' | 'wasm', phone: boolean, memory: number | undefined, cores: number | undefined, isolated = false): number {
+  if (device === 'webgpu') return 1;
+  if (!phone) return 2;
+  if (isolated) return 1;
+  return (memory ?? 0) >= 8 && (cores ?? 0) >= 8 ? 2 : 1;
+}

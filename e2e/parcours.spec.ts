@@ -469,8 +469,22 @@ test.describe('modèle des photos similaires (téléchargé : E2E_MODELE=1)', ()
     await page.getByRole('button', { name: 'Dossiers…' }).click();
     await page.getByRole('checkbox', { name: /photos similaires/ }).check();
     await page.getByRole('checkbox', { name: /documents, tickets et mèmes/ }).uncheck();
+    // Chaque « n / total » montré pendant la reconnaissance (toutes les photos sont relues pour le modèle).
+    await page.evaluate(() => {
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      new MutationObserver(() => {
+        const title = document.querySelector('.scan h2')?.textContent ?? '';
+        const count = document.querySelector('.scan .count')?.textContent ?? '';
+        if (title.startsWith('Reconnaissance') && count) seen.push(count);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     await openPhotos(page);
     await expect(page.getByText('rien de nouveau')).toBeVisible({ timeout: 120_000 });
     await expectBurst(page);
+    // Le total ne grandit jamais (avant la 0.12.4 : 1/10, 10/25… au fil de la relecture) ; vitesse affichée.
+    const totals = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).map((c) => c.split('/')[1]?.match(/\d+/)?.[0]);
+    expect(totals.length).toBeGreaterThan(0);
+    expect(new Set(totals).size).toBe(1);
+    await expect(page.getByTestId('similar-speed')).toHaveText(/\d+(,\d)?\s(ms|s) par photo\./);
   });
 });

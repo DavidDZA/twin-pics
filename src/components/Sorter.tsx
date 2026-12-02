@@ -379,7 +379,8 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
       <p className={helpClass('grid')}>
         {T.sort.gridHelp} <span className="keys">{T.sort.keysHelp}</span>
       </p>
-      <ul className="grid-photos" style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
+      {/* Deux photos : l'une sous l'autre en portrait, comme un duel (`pair`, sort.css). */}
+      <ul className={n === 2 ? 'grid-photos pair' : 'grid-photos'} style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
         {group.members.map((i, k) => {
           const p = photos[i];
           const mark = choice[p.key];

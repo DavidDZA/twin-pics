@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 02/12/2026 (version 0.12.3). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 02/12/2026 (version 0.12.4). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -74,14 +74,23 @@
 > téléphone, **les photos d'abord** dans le tri (ARCHITECTURE § 4.1) ; nombres de photos des dossiers **à jour après une
 > suppression** (ARCHITECTURE § 2.3).
 >
-> **Reprendre ici** (pause le 02/12/2026 ; la 0.12.3 est poussée, exe dans `release/`, pas d'autre branche) :
+> (02/12) **Version 0.12.4**, après l'essai de la 0.12.3 sur le téléphone : grille de **deux photos l'une sous l'autre** en
+> portrait (côte à côte en paysage ; ARCHITECTURE § 4.1) ; progression de la reconnaissance **juste** (le total
+> grandissait : 1/10, 10/25… ; ARCHITECTURE § 3, étape 7) ; **« Analyser n photos » au-dessus** de la liste des dossiers
+> (ARCHITECTURE § 2.3) ; reconnaissance toujours très lente au téléphone : **expliquée** (ARCHITECTURE § 3.6 : la WebView
+> ne calcule que sur un cœur par modèle), temps par photo affiché, carte graphique sans demi-précision utilisée, deux
+> workers par modèle sur un téléphone de 8 Go.
+>
+> **Reprendre ici** (pause le 02/12/2026 ; la 0.12.4 est poussée, exe dans `release/`, pas d'autre branche) :
 >
 > 0. **Android** :
->    - **par l'utilisateur** : importer la 0.12.3 dans la Play Console (*Tests internes → Créer une version*, AAB
->      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : vitesse de
->      l'analyse, place des photos pendant le tri (dire ce qui gêne encore), nombres après une suppression ;
->    - **reste lent ?** La reconnaissance (modèles sur le processeur) est jugée « pas hyper rapide » : regarder ce que
->      dit la barre du haut des résultats (carte graphique ou processeur) avant de penser à un moteur natif (§ 5) ;
+>    - **par l'utilisateur** : importer la 0.12.4 dans la Play Console (*Tests internes → Créer une version*, AAB
+>      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : grille de
+>      deux photos, bouton « Analyser » en haut, progression de la reconnaissance ;
+>    - **vitesse de la reconnaissance** : relever dans la ligne des résultats « calculées par la carte graphique / le
+>      processeur » et les **« n s par photo »** de chaque modèle (nouveau en 0.12.4), avec le nombre de photos. Si c'est
+>      le processeur à plus d'une seconde par photo (attendu : ARCHITECTURE § 3.6), proposer le **moteur natif** (§ 5,
+>      point 3 : 5 à 10 fois plus rapide, 10 à 20 Mo de plus) ; décision de l'utilisateur ;
 >    - **page des résultats** au téléphone : pas encore allégée (tuiles, boutons, réglages) ; à voir avec l'utilisateur ;
 >    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
 >      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre
@@ -183,7 +192,9 @@ scène à quelques minutes, copies retouchées).
 3. **Android** : ~~galerie, corbeille du système, duels par défaut, paysage~~ — fait le 25/11 (0.12, ARCHITECTURE § 2.3).
    Restent, après le premier essai :
    - **mesures** sur un vrai téléphone : durée, mémoire avec 10 000 photos, carte graphique ou processeur ;
-   - si les modèles sont trop lents : moteur natif (ONNX Runtime pour Android, plusieurs fils d'exécution), hors de la WebView ;
+   - **modèles trop lents** (constaté le 02/12/2026 : « un temps fou ») : moteur natif (ONNX Runtime pour Android, plusieurs
+     fils d'exécution, carte graphique ou puce d'IA par NNAPI), hors de la WebView, qui ne calcule que sur un cœur par
+     modèle (ARCHITECTURE § 3.6) ; à décider après la mesure de la 0.12.4 ;
    - analyse **écran éteint** (service au premier plan) si elle dure trop longtemps ;
    - décodage à taille réduite par Android (`ImageDecoder`) : plus rapide, et lit le **HEIC** ;
    - vidéos en double (§ 6.1), WhatsApp par conversation (§ 6.1) ;

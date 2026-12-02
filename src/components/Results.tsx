@@ -8,7 +8,7 @@
  * photo, jusqu'à la suppression ; « Pas des doublons » / « Pas inutiles » mettent un groupe de côté (`ignored.ts`).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { T, bytes, duration, num } from '../i18n';
+import { T, bytes, duration, num, shortTime } from '../i18n';
 import { buildGroups, DEFAULTS, usedRanks, type Group, type Params } from '../lib/groups';
 import { db, type LabelRow, type MarkRow } from '../lib/db';
 import { isSorted, pendingRemoval, type Choice, type Mark, type Pending } from '../lib/choices';
@@ -376,7 +376,9 @@ export function Results({ result, onRescan, onFolders, names, roots }: Props) {
         {names.length > 1 && <>{T.results.inFolders(names.join(', '))} </>}
         {skipped > 0 && <> {T.results.skipped(result.unreadable, result.unsupported, result.videos)}</>}
         {result.device && <> {T.results.device(result.device === 'webgpu')}</>}
+        {result.similarMs !== undefined && <span data-testid="similar-speed"> {T.results.perPhoto(shortTime(result.similarMs))}</span>}
         {result.clipDevice && <> {T.results.clipDevice(result.clipDevice === 'webgpu')}</>}
+        {result.clipMs !== undefined && <span data-testid="clip-speed"> {T.results.perPhoto(shortTime(result.clipMs))}</span>}
       </p>
       {result.modelError && (
         <p className="error" role="alert">

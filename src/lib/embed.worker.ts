@@ -7,7 +7,7 @@
  * photos, elles, ne quittent jamais l'ordinateur : le worker reçoit leurs pixels, réduits par `analyze.worker.ts`.
  */
 import { env, pipeline, RawImage, type ImageFeatureExtractionPipeline } from '@huggingface/transformers';
-import { EMBED_MODEL, modelCached } from './model';
+import { EMBED_MODEL, gpuPrecision, modelCached } from './model';
 import type { EmbedMessage, EmbedRequest, ModelDevice } from './messages';
 
 env.allowLocalModels = false;
@@ -16,26 +16,14 @@ let extractor: ImageFeatureExtractionPipeline | null = null;
 
 const post = (m: EmbedMessage, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
 
-interface GpuNavigator {
-  gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> };
-}
-
-/** La carte graphique, si elle sait calculer en demi-précision (presque toutes depuis 2020). */
-async function gpuWithF16(): Promise<boolean> {
-  try {
-    const adapter = await (navigator as unknown as GpuNavigator).gpu?.requestAdapter();
-    return !!adapter && adapter.features.has('shader-f16');
-  } catch {
-    return false;
-  }
-}
+const FILES: Record<string, string> = { fp16: 'model_fp16.onnx', fp32: 'model.onnx', q8: 'model_quantized.onnx' };
 
 async function create(device: ModelDevice, dtype: string): Promise<ImageFeatureExtractionPipeline> {
-  const cached = await modelCached(EMBED_MODEL, dtype === 'fp16' ? 'model_fp16.onnx' : 'model_quantized.onnx');
+  const cached = await modelCached(EMBED_MODEL, FILES[dtype]);
   const files = new Map<string, { loaded: number; total: number }>();
   const p = (await pipeline('image-feature-extraction', EMBED_MODEL, {
     device,
-    dtype: dtype as 'fp16' | 'q8',
+    dtype: dtype as 'fp16' | 'fp32' | 'q8',
     progress_callback: (e: { status: string; file?: string; loaded?: number; total?: number }) => {
       if (e.status !== 'progress' || !e.file) return;
       files.set(e.file, { loaded: e.loaded ?? 0, total: e.total ?? 0 });
@@ -54,10 +42,11 @@ async function create(device: ModelDevice, dtype: string): Promise<ImageFeatureE
 }
 
 async function load(wanted: 'auto' | 'wasm'): Promise<void> {
-  if (wanted === 'auto' && (await gpuWithF16())) {
+  const gpu = wanted === 'auto' ? await gpuPrecision() : null;
+  if (gpu) {
     try {
-      extractor = await create('webgpu', 'fp16');
-      post({ type: 'ready', device: 'webgpu', dtype: 'fp16' });
+      extractor = await create('webgpu', gpu);
+      post({ type: 'ready', device: 'webgpu', dtype: gpu });
       return;
     } catch {
       // Carte graphique refusée en cours de route : le processeur prend le relais.
@@ -79,7 +68,9 @@ self.onmessage = async (e: MessageEvent<EmbedRequest>) => {
   }
   try {
     const { data, width, height } = req.pixels;
+    const start = performance.now();
     const out = await extractor!(new RawImage(data, width, height, 4).rgb());
+    const ms = performance.now() - start;
     // Sortie [1, jetons, 384] : le premier jeton (CLS) résume l'image.
     const size = out.dims[out.dims.length - 1];
     const vector = new Float32Array((out.data as Float32Array).slice(0, size));
@@ -87,7 +78,7 @@ self.onmessage = async (e: MessageEvent<EmbedRequest>) => {
     for (const x of vector) n += x * x;
     n = Math.sqrt(n) || 1;
     for (let i = 0; i < vector.length; i++) vector[i] /= n;
-    post({ type: 'vector', id: req.id, vector }, [vector.buffer]);
+    post({ type: 'vector', id: req.id, vector, ms }, [vector.buffer]);
   } catch (err) {
     post({ type: 'failed', id: req.id, error: String(err) });
   }
