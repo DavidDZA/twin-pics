@@ -84,7 +84,8 @@
 > (03/12) **Version 0.13, moteur natif** sur Android, demandé par l'utilisateur le soir du 02/12 (« lance-toi sur le
 > moteur natif ») : les deux modèles tournent dans ONNX Runtime pour Android, sur plusieurs cœurs, hors de la WebView
 > (ARCHITECTURE § 3.7) ; la page reprend la main s'il échoue. Les modèles sont retéléchargés une fois (par l'appli, plus
-> par la page) et la galerie re-reconnue une fois.
+> par la page) et la galerie re-reconnue une fois. Sur le téléphone simulé : reconnaissance environ 2 fois plus rapide
+> (MobileCLIP 3,4 fois, DINOv2 1,5 fois), mêmes résultats.
 >
 > **Reprendre ici** (03/12/2026 ; la 0.13.0 est poussée, exe dans `release/` ; la branche `android` a servi aux essais
 > du moteur natif sur le téléphone simulé, fusionnée dans `main`) :

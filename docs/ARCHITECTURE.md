@@ -456,6 +456,13 @@ page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 
 - **Sessions** : une par modèle, préparées à chaque analyse qui en a besoin, libérées à la fin (`release`) ; une file par
   modèle (une photo à la fois, calculée sur plusieurs cœurs), fermée seulement après le calcul en cours.
 - **Résultats** : « Photos similaires calculées par le téléphone, sur plusieurs cœurs. » et le temps par photo.
+- **Mesuré** (03/12/2026, téléphone simulé de GitHub : x86_64, 4 cœurs, 4 Go ; mêmes photos, les deux modèles ensemble,
+  `e2e-android`) : moteur natif **1,1 s** par photo pour DINOv2 et **0,7 s** pour MobileCLIP ; page **1,7 s** et **2,4 s**.
+  MobileCLIP 3,4 fois plus rapide, DINOv2 1,5 fois, la reconnaissance environ 2 fois (les deux modèles tournent en même
+  temps : le plus lent fixe le pas). Même ressemblance de la rafale d'essai (86 % des deux côtés) : la préparation des
+  photos est la bonne. Un vrai téléphone a 8 cœurs (4 fils par modèle au lieu de 2) et un processeur ARM, où ONNX Runtime
+  calcule le `q8` avec des instructions dédiées : il devrait faire mieux ; seul l'essai de l'utilisateur le dira. Si
+  DINOv2 reste le plus lent, essayer sa version `fp32` (88 Mo) : sur un processeur sans ces instructions, le `q8` y perd.
 - Pas encore : carte graphique ou puce d'IA du téléphone (NNAPI, à mesurer : beaucoup d'opérations y retombent sur le
   processeur), décodage par Android (`ImageDecoder` : plus rapide, lirait le HEIC).
 

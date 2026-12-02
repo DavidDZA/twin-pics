@@ -91,7 +91,9 @@ captures et l'AAB sont dans ses artefacts (connexion requise).
   (`onnxruntime-android` 1.32.0, Maven Central) dans `ModelsPlugin.java` ; ajoute environ 10 Mo à l'appli téléchargée
   (le Play Store ne livre que la version du processeur du téléphone). Les modèles sont téléchargés par Java dans
   `files/models/` (24 et 86 Mo, une fois ; perdus si l'appli est désinstallée). Essais Java : `ModelsTest`
-  (`./gradlew testDebugUnitTest`, lancé par le workflow).
+  (`./gradlew testDebugUnitTest`, lancé par le workflow). **Mesuré sur le téléphone simulé** (03/12, mêmes photos) :
+  natif 1,1 s (DINOv2) et 0,7 s (MobileCLIP) par photo, page 1,7 s et 2,4 s ; rafale à 86 % des deux côtés. Le workflow
+  refait cette comparaison à chaque fois (annotations « Modèles » et « Page (comparaison) »).
 - **Corbeille** : lots de 1 000 par prudence ; la limite exacte d'Android n'a pas été retrouvée dans la documentation.
 - `npx cap sync android` ne touche pas au code natif ; `android/app/src/main/assets/` et `capacitor-cordova-android-plugins/`
   sont regénérés (hors du dépôt).
