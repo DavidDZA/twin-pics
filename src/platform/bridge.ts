@@ -103,6 +103,22 @@ export interface AndroidApi {
   /** Garde l'écran allumé. */
   keepAwake(on: boolean): void;
   openSettings(): void;
+  /** Moteur natif des modèles (`ModelsPlugin.java`, 0.13) ; absent : modèles dans la page. */
+  models?: NativeModels;
+}
+
+/** `dino` : photos similaires (DINOv2) ; `clip` : photos inutiles (MobileCLIP). */
+export type NativeKind = 'dino' | 'clip';
+
+/**
+ * Les modèles calculés par le téléphone, hors de la WebView (plusieurs cœurs). `load` télécharge le modèle la première
+ * fois et le prépare ; `embed` reçoit le carré RVB de la photo (`side` px de côté, en base64) et rend son vecteur ;
+ * `release` libère le modèle (et coupe son téléchargement).
+ */
+export interface NativeModels {
+  load(kind: NativeKind, onBytes: (loaded: number, total: number, cached: boolean) => void): Promise<{ threads: number }>;
+  embed(kind: NativeKind, data: string, side: number): Promise<{ vector: number[]; ms: number }>;
+  release(kind: NativeKind): Promise<void>;
 }
 
 declare global {

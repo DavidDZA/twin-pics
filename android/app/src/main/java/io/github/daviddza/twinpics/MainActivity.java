@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(GalleryPlugin.class);
+        registerPlugin(ModelsPlugin.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return; // Pas de WebView sur l'appareil.
 

@@ -3,9 +3,9 @@
  * l'adresse `/_photo/<numéro>` (servie par `MainActivity.java`). Les tests du site donnent une fausse galerie
  * (`window.twinPicsAndroid`).
  */
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { Listing } from '../lib/files';
-import type { AndroidApi, GalleryAccess, GalleryPhoto, Move, RemoveOutcome, RemoveRequest } from './bridge';
+import type { AndroidApi, GalleryAccess, GalleryPhoto, Move, NativeKind, NativeModels, RemoveOutcome, RemoveRequest } from './bridge';
 import { selectPhotos } from '../lib/albums';
 
 interface GalleryPlugin {
@@ -17,9 +17,35 @@ interface GalleryPlugin {
   openSettings(): Promise<void>;
 }
 
+interface ModelsPlugin {
+  load(o: { kind: NativeKind }): Promise<{ threads: number }>;
+  embed(o: { kind: NativeKind; data: string; side: number }): Promise<{ vector: number[]; ms: number }>;
+  release(o: { kind: NativeKind }): Promise<void>;
+  addListener(event: 'progress', fn: (e: { kind: NativeKind; loaded: number; total: number; cached: boolean }) => void): Promise<PluginListenerHandle>;
+}
+
+function nativeModels(): NativeModels {
+  const m = registerPlugin<ModelsPlugin>('Models');
+  return {
+    load: async (kind, onBytes) => {
+      const listener = await m.addListener('progress', (e) => {
+        if (e.kind === kind) onBytes(e.loaded, e.total, e.cached);
+      });
+      try {
+        return await m.load({ kind });
+      } finally {
+        void listener.remove();
+      }
+    },
+    embed: (kind, data, side) => m.embed({ kind, data, side }),
+    release: (kind) => m.release({ kind }),
+  };
+}
+
 function native(): AndroidApi {
   const g = registerPlugin<GalleryPlugin>('Gallery');
   return {
+    models: nativeModels(),
     access: async () => (await g.access()).access,
     requestAccess: async () => (await g.requestAccess()).access,
     list: async () => (await g.list()).photos,

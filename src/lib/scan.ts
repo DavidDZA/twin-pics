@@ -27,6 +27,8 @@ import { clipId } from './junk';
 import { QUALITY_VERSION } from './quality';
 import { Limiter, modelWorkers, PhotoProgress, WorkerPool } from './pool';
 import { android } from '../platform/android';
+import type { NativeKind } from '../platform/bridge';
+import { loadNative } from './nativeModel';
 
 /**
  * `model` : téléchargement des modèles ; `loading` : leur préparation (déjà sur l'appareil) ; `similar` : passage des
@@ -280,8 +282,21 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     all.filter((r) => !r.error),
     (r) => r.clipModel,
   );
-  const dino = opts.similar && !dinoReady ? slot((b) => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b, signal)) : null;
-  const clip = opts.junkModel && !clipReady ? slot((b) => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b, signal)) : null;
+  /**
+   * Appli Android : le moteur natif du téléphone (plusieurs cœurs, 0.13), sinon (refusé, en panne) les modèles de la page.
+   * `model-device` = `wasm` force la page (tests, dépannage).
+   */
+  const nativeFirst = (kind: NativeKind, onBytes: (l: number, t: number, cached: boolean) => void, web: () => Promise<Model>): Promise<Model> => {
+    const api = android?.models;
+    if (!api || forcedDevice() === 'wasm') return web();
+    return loadNative(api, kind, onBytes, signal).catch((err) => (signal.aborted ? Promise.reject(err) : web()));
+  };
+  const dino = opts.similar && !dinoReady
+    ? slot((b) => nativeFirst('dino', b, () => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b, signal)))
+    : null;
+  const clip = opts.junkModel && !clipReady
+    ? slot((b) => nativeFirst('clip', b, () => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b, signal)))
+    : null;
   /**
    * Le worker ne connaît que la date EXIF : une photo datée par son nom demande son entrée du modèle d'office. Rien pour
    * un modèle pas encore prêt ou une file pleine : la photo lui sera confiée après l'analyse.

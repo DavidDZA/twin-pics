@@ -162,8 +162,8 @@ export class PhotoProgress {
  * de 8 Go de mémoire et 8 cœurs (0.12.4). Page isolée (`isolated`, si la WebView accepte les en-têtes de MainActivity) :
  * ONNX Runtime calcule déjà sur plusieurs cœurs dans chaque worker, un seul suffit.
  */
-export function modelWorkers(device: 'webgpu' | 'wasm', phone: boolean, memory: number | undefined, cores: number | undefined, isolated = false): number {
-  if (device === 'webgpu') return 1;
+export function modelWorkers(device: 'webgpu' | 'wasm' | 'native', phone: boolean, memory: number | undefined, cores: number | undefined, isolated = false): number {
+  if (device !== 'wasm') return 1;
   if (!phone) return 2;
   if (isolated) return 1;
   return (memory ?? 0) >= 8 && (cores ?? 0) >= 8 ? 2 : 1;

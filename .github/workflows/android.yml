@@ -43,9 +43,10 @@ jobs:
           chmod +x gradlew
           # En cas d'échec, l'erreur de Gradle est remontée en annotation (lisible sans ouvrir les journaux).
           set +o pipefail
-          ./gradlew --no-daemon assembleDebug bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          # testDebugUnitTest : les essais Java du moteur natif (ModelsTest).
+          ./gradlew --no-daemon assembleDebug bundleRelease testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           if [ "${PIPESTATUS[0]}" != 0 ]; then
-            { grep -E "error:|^e: " "$RUNNER_TEMP/gradle.log"; grep -A15 "What went wrong" "$RUNNER_TEMP/gradle.log"; } | head -40 | sed 's/^/::error::/'
+            { grep -E "error:|^e: | FAILED$|AssertionError|Exception:" "$RUNNER_TEMP/gradle.log"; grep -A15 "What went wrong" "$RUNNER_TEMP/gradle.log"; } | head -40 | sed 's/^/::error::/'
             exit 1
           fi
           ls -l app/build/outputs/apk/debug/*.apk app/build/outputs/bundle/release/*.aab

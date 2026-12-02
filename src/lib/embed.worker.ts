@@ -8,7 +8,7 @@
  */
 import { env, pipeline, RawImage, type ImageFeatureExtractionPipeline } from '@huggingface/transformers';
 import { EMBED_MODEL, gpuPrecision, modelCached } from './model';
-import type { EmbedMessage, EmbedRequest, ModelDevice } from './messages';
+import type { EmbedMessage, EmbedRequest } from './messages';
 
 env.allowLocalModels = false;
 
@@ -18,7 +18,7 @@ const post = (m: EmbedMessage, transfer: Transferable[] = []) => self.postMessag
 
 const FILES: Record<string, string> = { fp16: 'model_fp16.onnx', fp32: 'model.onnx', q8: 'model_quantized.onnx' };
 
-async function create(device: ModelDevice, dtype: string): Promise<ImageFeatureExtractionPipeline> {
+async function create(device: 'webgpu' | 'wasm', dtype: string): Promise<ImageFeatureExtractionPipeline> {
   const cached = await modelCached(EMBED_MODEL, FILES[dtype]);
   const files = new Map<string, { loaded: number; total: number }>();
   const p = (await pipeline('image-feature-extraction', EMBED_MODEL, {

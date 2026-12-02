@@ -45,8 +45,8 @@ export interface AnalyzeResult {
   pixels?: Pixels;
 }
 
-/** Où tourne le modèle : la carte graphique (WebGPU) ou le processeur (WebAssembly). */
-export type ModelDevice = 'webgpu' | 'wasm';
+/** Où tourne le modèle : la carte graphique (WebGPU), le processeur (WebAssembly), ou le moteur natif du téléphone (Android, 0.13). */
+export type ModelDevice = 'webgpu' | 'wasm' | 'native';
 
 export type EmbedRequest = { type: 'load'; device: 'auto' | 'wasm' } | { type: 'embed'; id: number; pixels: Pixels };
 

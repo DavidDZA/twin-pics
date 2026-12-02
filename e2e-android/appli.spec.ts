@@ -200,15 +200,23 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
   console.log(`::notice title=WebView::${gpu}`);
 });
 
-test('modèle des photos similaires dans la WebView', async () => {
-  test.skip(!process.env.E2E_MODELE, 'télécharge le modèle : E2E_MODELE=1');
+test('les deux modèles sur le moteur natif du téléphone (0.13)', async () => {
+  test.skip(!process.env.E2E_MODELE, 'télécharge les modèles : E2E_MODELE=1');
+  test.setTimeout(420_000);
   for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION']) shell(`pm grant ${PKG} android.permission.${p}`);
   const page = await open();
-  await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'false' });
+  await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'true' });
   await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
-  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 200_000 });
-  await expect(page.getByText(/Photos similaires calculées par/)).toBeVisible();
-  console.log(`::notice title=Modèle::${await page.locator('.scan-info').innerText()}`);
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 360_000 });
+  console.log(`::notice title=Modèles::${await page.locator('.scan-info').innerText()}`);
+  // Le moteur natif, pas la page : sinon « par le processeur » (un cœur par modèle).
+  await expect(page.getByText('Photos similaires calculées par le téléphone, sur plusieurs cœurs.')).toBeVisible();
+  await expect(page.getByText('Photos inutiles reconnues par le téléphone, sur plusieurs cœurs.')).toBeVisible();
+  // MobileCLIP bien préparé par le moteur natif : la page de texte est un document, comme dans la page.
+  await page.locator('.fn-switch').getByRole('button', { name: /Photos inutiles/ }).click();
+  await expect(page.getByTestId('group').filter({ hasText: 'page.jpg' })).toContainText('Document');
+  await page.locator('.fn-switch').getByRole('button', { name: /Doublons/ }).click();
+  // DINOv2 bien préparé : la rafale d'essai ressemble à environ 87 %, comme dans la page.
   // La rafale d'essai ressemble à environ 87 % : ressemblance minimale abaissée, comme dans les tests du site.
   await page.getByText('Réglages de la détection').click();
   await page.locator('.slider', { hasText: 'ressemblance minimale' }).locator('input').fill('80');

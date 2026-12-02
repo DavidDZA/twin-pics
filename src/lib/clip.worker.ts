@@ -11,7 +11,7 @@
 import { AutoProcessor, CLIPVisionModelWithProjection, env, RawImage, type PreTrainedModel, type Processor } from '@huggingface/transformers';
 import { CLIP_MODEL } from './junk';
 import { gpuPrecision, modelCached } from './model';
-import type { EmbedMessage, EmbedRequest, ModelDevice } from './messages';
+import type { EmbedMessage, EmbedRequest } from './messages';
 
 env.allowLocalModels = false;
 
@@ -20,7 +20,7 @@ let model: PreTrainedModel | null = null;
 
 const post = (m: EmbedMessage, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
 
-async function create(device: ModelDevice, dtype: 'fp16' | 'fp32'): Promise<void> {
+async function create(device: 'webgpu' | 'wasm', dtype: 'fp16' | 'fp32'): Promise<void> {
   const cached = await modelCached(CLIP_MODEL, dtype === 'fp16' ? 'vision_model_fp16.onnx' : 'vision_model.onnx');
   const files = new Map<string, { loaded: number; total: number }>();
   const progress_callback = (e: { status: string; file?: string; loaded?: number; total?: number }) => {

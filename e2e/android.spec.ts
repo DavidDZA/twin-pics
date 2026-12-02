@@ -29,14 +29,20 @@ function gallery() {
     .map((file, i) => ({ id: i + 1, file, path: 'DCIM/' + file.slice(PHOTOS_DIR.length + 1).replaceAll('\\', '/'), size: fs.statSync(file).size, lastModified: 1_700_000_000_000 }));
 }
 
-async function openPhone(page: Page, access: Fake['access'], answer: Fake['answer'] = 'all') {
+/**
+ * Faux moteur natif des modèles (0.13) : `ok` rend un vecteur tiré des couleurs du carré reçu (4 × 4 cases : deux copies
+ * d'une photo ont le même) ; `fail` refuse le chargement (l'appli doit reprendre les modèles de la page).
+ */
+type FakeModels = 'ok' | 'fail';
+
+async function openPhone(page: Page, access: Fake['access'], answer: Fake['answer'] = 'all', models?: FakeModels) {
   const files = gallery();
   await page.route('**/_photo/*', (route) => {
     const f = files.find((x) => x.id === Number(route.request().url().split('/').pop()));
     return f ? route.fulfill({ body: fs.readFileSync(f.file), contentType: f.file.endsWith('.png') ? 'image/png' : 'image/jpeg' }) : route.fulfill({ status: 404 });
   });
   await page.addInitScript(
-    ({ photos, access, answer }) => {
+    ({ photos, access, answer, models }) => {
       const fake: Fake = { access, answer, refuse: false, calls: [], photos };
       const gone = new Set<number>();
       Object.assign(window, { fakePhone: fake });
@@ -51,9 +57,36 @@ async function openPhone(page: Page, access: Fake['access'], answer: Fake['answe
         },
         keepAwake: (on) => void fake.calls.push(`écran ${on}`),
         openSettings: () => void fake.calls.push('réglages'),
+        models: models
+          ? {
+              load: async (kind, onBytes) => {
+                fake.calls.push(`modèle ${kind}`);
+                if (models === 'fail') throw new Error('pas de moteur');
+                onBytes(5_000_000, 24_000_000, false);
+                onBytes(24_000_000, 24_000_000, false);
+                return { threads: 4 };
+              },
+              embed: async (kind, data, side) => {
+                fake.calls.push(`photo ${kind}`);
+                const rgb = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+                const v: number[] = [];
+                for (let cy = 0; cy < 4; cy++)
+                  for (let cx = 0; cx < 4; cx++)
+                    for (let c = 0; c < 3; c++) {
+                      let sum = 0;
+                      for (let y = (cy * side) / 4; y < ((cy + 1) * side) / 4; y += 8)
+                        for (let x = (cx * side) / 4; x < ((cx + 1) * side) / 4; x += 8) sum += rgb[(y * side + x) * 3 + c];
+                      v.push(sum);
+                    }
+                const n = Math.hypot(...v) || 1;
+                return { vector: v.map((x) => x / n), ms: 42 };
+              },
+              release: async (kind) => void fake.calls.push(`libéré ${kind}`),
+            }
+          : undefined,
       };
     },
-    { photos: files.map(({ id, path, size, lastModified }) => ({ id, path, size, lastModified })), access, answer },
+    { photos: files.map(({ id, path, size, lastModified }) => ({ id, path, size, lastModified })), access, answer, models },
   );
   await page.goto('/');
 }
@@ -212,4 +245,42 @@ test('bouton Retour : visionneuse, tri, résultats, puis plus rien', async ({ pa
   expect(await back(page)).toBe(true);
   await expect(page.getByRole('button', { name: /^Analyser/ })).toBeVisible();
   expect(await back(page)).toBe(false);
+});
+
+test('moteur natif : les modèles calculés par le téléphone, rien de téléchargé par la page', async ({ page }) => {
+  await openPhone(page, 'all', 'all', 'ok');
+  // La page ne doit rien télécharger : tout appel à Hugging Face ferait échouer le test.
+  const web: string[] = [];
+  await page.route('https://huggingface.co/**', (route) => (web.push(route.request().url()), route.abort()));
+  await expect(page.getByRole('checkbox', { name: /photos similaires/ })).toBeChecked();
+  await page.getByRole('button', { name: /^Analyser/ }).click();
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Photos similaires calculées par le téléphone, sur plusieurs cœurs.')).toBeVisible();
+  await expect(page.getByText('Photos inutiles reconnues par le téléphone, sur plusieurs cœurs.')).toBeVisible();
+  await expect(page.getByTestId('similar-speed')).toHaveText(/42\sms par photo\./);
+  await expect(page.getByTestId('clip-speed')).toHaveText(/42\sms par photo\./);
+  expect(web).toEqual([]);
+  const c = await calls(page);
+  expect(c).toContain('modèle dino');
+  expect(c).toContain('modèle clip');
+  expect(c.filter((x) => x === 'photo clip').length).toBeGreaterThan(5);
+  expect(c.filter((x) => x === 'photo dino').length).toBeGreaterThan(2);
+  // Libérés à la fin de l'analyse.
+  expect(c).toContain('libéré dino');
+  expect(c).toContain('libéré clip');
+  // Les copies exactes sont toujours là ; deux copies d'une photo ont le même vecteur.
+  await expect(page.getByTestId('group').first()).toBeVisible();
+});
+
+test('moteur natif en panne : l’appli reprend les modèles de la page', async ({ page }) => {
+  await openPhone(page, 'all', 'all', 'fail');
+  const web: string[] = [];
+  // Pas de réseau pour la page non plus : le modèle des photos similaires est signalé absent, l'analyse va au bout.
+  await page.route('https://huggingface.co/**', (route) => (web.push(route.request().url()), route.abort()));
+  await page.getByRole('checkbox', { name: /documents, tickets et mèmes/ }).uncheck();
+  await page.getByRole('button', { name: /^Analyser/ }).click();
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 60_000 });
+  expect(await calls(page)).toContain('modèle dino');
+  expect(web.length).toBeGreaterThan(0);
+  await expect(page.getByText('Le modèle n’a pas pu être téléchargé : pas de photos similaires cette fois.')).toBeVisible();
 });
