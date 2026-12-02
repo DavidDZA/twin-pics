@@ -411,7 +411,9 @@ vraiment) ; carte graphique sans demi-précision utilisée ; deux workers par mo
 (environ deux fois plus vite, si la mémoire suit) ; progression juste (§ 3, étape 7). **Essai** : `MainActivity` pose les
 en-têtes COOP et COEP sur toutes les pages de l'appli ; le téléphone simulé dit si la WebView les suit
 (`crossOriginIsolated`, annotation « WebView » du workflow) ; si oui, ONNX Runtime calcule sur plusieurs cœurs sans rien
-changer d'autre.
+changer d'autre. **Résultat** (02/12/2026, WebView 124) : page **non isolée**, `SharedArrayBuffer` absent — confirmé, la
+WebView ne le permet pas ; le moteur natif reste la seule voie vers plusieurs cœurs. Même essai : DINOv2 à 929 ms par photo
+sur le téléphone simulé (première mesure affichée par la 0.12.4).
 
 **La vraie solution : un moteur natif** (ROADMAP § 5, point 3) : ONNX Runtime pour Android, appelé par le module Java
 comme la galerie, hors de la WebView. Plusieurs cœurs (XNNPACK, 4 fils), la carte graphique ou la puce d'IA (NNAPI) ;

@@ -81,7 +81,10 @@ captures et l'AAB sont dans ses artefacts (connexion requise).
   plus récent trouvé). Chaque modèle calcule donc sur un seul cœur : c'est la cause de la lenteur de la reconnaissance
   (ARCHITECTURE § 3.6). **Essai de la 0.12.4** : `MainActivity` pose quand même ces en-têtes (`isolate`) ; le téléphone
   simulé dit dans l'annotation « WebView » si la page est isolée (« isolée true / false »). Si oui, ONNX Runtime prend
-  plusieurs cœurs tout seul (et un seul worker par modèle suffit, `modelWorkers`).
+  plusieurs cœurs tout seul (et un seul worker par modèle suffit, `modelWorkers`). **Résultat du 02/12/2026** (WebView 124,
+  4 cœurs, 4 Go) : « isolée false ; SharedArrayBuffer false » — la WebView ignore bien ces en-têtes. Gardés (sans effet,
+  sans risque) au cas où une WebView plus récente les suivrait. Même essai : DINOv2 `q8` à **929 ms par photo** sur le
+  processeur du téléphone simulé (un PC de GitHub, pas un vrai téléphone).
 - **Corbeille** : lots de 1 000 par prudence ; la limite exacte d'Android n'a pas été retrouvée dans la documentation.
 - `npx cap sync android` ne touche pas au code natif ; `android/app/src/main/assets/` et `capacitor-cordova-android-plugins/`
   sont regénérés (hors du dépôt).
