@@ -200,9 +200,9 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
   console.log(`::notice title=WebView::${gpu}`);
 });
 
-test('les deux modèles sur le moteur natif du téléphone (0.13)', async () => {
+test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la page pour comparer', async () => {
   test.skip(!process.env.E2E_MODELE, 'télécharge les modèles : E2E_MODELE=1');
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION']) shell(`pm grant ${PKG} android.permission.${p}`);
   const page = await open();
   await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'true' });
@@ -216,12 +216,24 @@ test('les deux modèles sur le moteur natif du téléphone (0.13)', async () => 
   await page.locator('.fn-switch').getByRole('button', { name: /Photos inutiles/ }).click();
   await expect(page.getByTestId('group').filter({ hasText: 'page.jpg' })).toContainText('Document');
   await page.locator('.fn-switch').getByRole('button', { name: /Doublons/ }).click();
-  // DINOv2 bien préparé : la rafale d'essai ressemble à environ 87 %, comme dans la page.
-  // La rafale d'essai ressemble à environ 87 % : ressemblance minimale abaissée, comme dans les tests du site.
-  await page.getByText('Réglages de la détection').click();
-  await page.locator('.slider', { hasText: 'ressemblance minimale' }).locator('input').fill('80');
-  await page.getByRole('tab', { name: /Similaires/ }).click();
-  const group = page.getByTestId('group').first();
-  await expect(group.locator('li.best .name')).toHaveText('rafale-1.jpg');
-  await expect(group.getByText(/ressemble à \d+ %/)).toBeVisible();
+  // DINOv2 bien préparé : la rafale d'essai ressemble à environ 87 %, comme dans la page (ressemblance minimale abaissée,
+  // comme dans les tests du site).
+  const burst = async () => {
+    await page.getByText('Réglages de la détection').click();
+    await page.locator('.slider', { hasText: 'ressemblance minimale' }).locator('input').fill('80');
+    await page.getByRole('tab', { name: /Similaires/ }).click();
+    const group = page.getByTestId('group').first();
+    await expect(group.locator('li.best .name')).toHaveText('rafale-1.jpg');
+    return (await group.getByText(/ressemble à \d+ %/).first().innerText()).trim();
+  };
+  const nativeBurst = await burst();
+
+  // Comparaison, sur le même téléphone et les mêmes photos : les modèles de la page (forcés). Leurs vecteurs ont un autre
+  // nom que ceux du moteur natif : tout est recalculé.
+  await inFrench(page, { 'model-device': 'wasm' });
+  await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 420_000 });
+  await expect(page.getByText(/Photos similaires calculées par le processeur/)).toBeVisible();
+  console.log(`::notice title=Page (comparaison)::${await page.locator('.scan-info').innerText()}`);
+  console.log(`::notice title=Rafale::moteur natif : ${nativeBurst} ; page : ${await burst()}`);
 });

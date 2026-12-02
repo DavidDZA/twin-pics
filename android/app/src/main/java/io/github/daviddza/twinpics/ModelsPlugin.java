@@ -49,6 +49,11 @@ public class ModelsPlugin extends Plugin {
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
             session = OrtEnvironment.getEnvironment().createSession(file.getPath(), options);
             input = session.getInputNames().iterator().next();
+            // Premier passage à vide (comme dans la page) : le premier calcul prépare tout, il est bien plus long ; sans
+            // lui, la première photo fausserait le temps par photo affiché.
+            byte[] gray = new byte[Models.SIDE * Models.SIDE * 3];
+            java.util.Arrays.fill(gray, (byte) 128);
+            embed(gray, Models.SIDE);
         }
 
         float[] embed(byte[] rgb, int side) throws OrtException {

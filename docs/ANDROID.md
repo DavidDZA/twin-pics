@@ -4,7 +4,7 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 02/12/2026 (version 0.12.4)
+## État au 03/12/2026 (version 0.13.0)
 
 | Étape | État |
 |---|---|
@@ -15,15 +15,17 @@ minutes sur les comptes choisis.
 | Premier essai sur un vrai téléphone, mesures | **en cours** (§ 2) ; 0.12.1 essayée le 02/12 : gel après « Arrêter » (corrigé en 0.12.2), nombre de photos inchangé en décochant un dossier (à éclaircir, ROADMAP « Reprendre ici ») |
 | 0.12.2 essayée le 02/12 (analyse bloquée à 65 photos, photos trop petites dans le tri, nombres pas à jour après une suppression : corrigés en 0.12.3) | fait |
 | 0.12.3 essayée le 02/12 (grille de deux photos côte à côte en portrait, total de la reconnaissance qui grandit, « Analyser » sous les dossiers : corrigés en 0.12.4 ; reconnaissance très lente : expliquée, ARCHITECTURE § 3.6) | fait |
-| 0.12.4 dans la Play Console, puis relever le temps par photo des résultats (§ 2) | **à faire** par l'utilisateur (§ 3) |
+| 0.13 : moteur natif des modèles (ONNX Runtime pour Android, plusieurs cœurs ; ARCHITECTURE § 3.7), essayé sur le téléphone simulé | fait (03/12) |
+| 0.13.0 dans la Play Console, puis relever le temps par photo des résultats (§ 2) | **à faire** par l'utilisateur (§ 3) |
 | Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
-affichées, paysage, corbeille d'Android refusée puis acceptée, annulation, bouton Retour jusqu'à l'arrière-plan, photos
-similaires sur le processeur (16 photos en 26 à 40 s, téléchargement du modèle compris : ne dit rien d'un vrai téléphone).
+affichées, paysage, corbeille d'Android refusée puis acceptée, annulation, bouton Retour jusqu'à l'arrière-plan ; depuis la
+0.13, les deux modèles sur le **moteur natif** (téléchargés par l'appli, page de texte reconnue « Document », rafale
+proposée). Vitesse : § 4.
 
-**Pas vérifié** : vitesse, mémoire sur une grande galerie, carte graphique (pas utilisable sur le téléphone simulé),
-documents et mèmes (MobileCLIP), « photos choisies » d'Android 14 et Android 11 à 13 (testés seulement avec une fausse
+**Pas vérifié** : vitesse sur un vrai téléphone, mémoire sur une grande galerie, carte graphique (pas utilisable sur le
+téléphone simulé), « photos choisies » d'Android 14 et Android 11 à 13 (testés seulement avec une fausse
 galerie, ou pas du tout), carte SD, bascule clair / sombre, page rouverte par manque de mémoire.
 
 ## 1. Par l'utilisateur, une seule fois
@@ -64,7 +66,7 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
 qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
-Store, sans nouveau lien. La version est celle de `package.json` (0.12.4 → code 1204) : elle doit augmenter à chaque envoi dans la Play Console.
+Store, sans nouveau lien. La version est celle de `package.json` (0.13.0 → code 1300) : elle doit augmenter à chaque envoi dans la Play Console.
 `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe `twin-pics.aab`.
 Les étapes et les erreurs, signature comprise (taille de la clé décodée, longueur du mot de passe, message de
 jarsigner), se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les
@@ -85,6 +87,11 @@ captures et l'AAB sont dans ses artefacts (connexion requise).
   4 cœurs, 4 Go) : « isolée false ; SharedArrayBuffer false » — la WebView ignore bien ces en-têtes. Gardés (sans effet,
   sans risque) au cas où une WebView plus récente les suivrait. Même essai : DINOv2 `q8` à **929 ms par photo** sur le
   processeur du téléphone simulé (un PC de GitHub, pas un vrai téléphone).
+- **Moteur natif** (0.13, ARCHITECTURE § 3.7) : la réponse à ce qui précède. ONNX Runtime pour Android
+  (`onnxruntime-android` 1.32.0, Maven Central) dans `ModelsPlugin.java` ; ajoute environ 10 Mo à l'appli téléchargée
+  (le Play Store ne livre que la version du processeur du téléphone). Les modèles sont téléchargés par Java dans
+  `files/models/` (24 et 86 Mo, une fois ; perdus si l'appli est désinstallée). Essais Java : `ModelsTest`
+  (`./gradlew testDebugUnitTest`, lancé par le workflow).
 - **Corbeille** : lots de 1 000 par prudence ; la limite exacte d'Android n'a pas été retrouvée dans la documentation.
 - `npx cap sync android` ne touche pas au code natif ; `android/app/src/main/assets/` et `capacitor-cordova-android-plugins/`
   sont regénérés (hors du dépôt).

@@ -1,7 +1,7 @@
 # Architecture — comment marche Twin Pics
 
-> **À lire en premier par toute nouvelle session de travail.** État au 02/12/2026 (version 0.12.4 ; vitesse de la
-> reconnaissance au téléphone, § 3.6 ; version 0.12 : première **appli Android**, § 2.3 ; **doublons et photos inutiles
+> **À lire en premier par toute nouvelle session de travail.** État au 03/12/2026 (version 0.13 : **moteur natif** des
+> modèles sur Android, § 3.7 ; vitesse de la reconnaissance au téléphone, § 3.6 ; version 0.12 : première **appli Android**, § 2.3 ; **doublons et photos inutiles
 > séparés**, § 1 ; appli PC, § 2.1 ; habillage, § 2.2 ; tri et suppression, § 4 ; photos inutiles, § 4.3 ; groupes mis
 > de côté et effacement des choix, § 4.4 ; zoom, § 4.5 ; stats et badges, § 4.6). Ce qui reste à faire est dans
 > [ROADMAP.md](ROADMAP.md). L'histoire du projet (pourquoi cette appli, sources des photos,
@@ -83,7 +83,7 @@ Demandé par l'utilisateur (deux disques, le PC et une clé).
 | Base locale | IndexedDB via **Dexie** (`src/lib/db.ts`), base `twin-pics` : `photos`, `thumbs`, `labels`, `meta`, `marks`, `junkMarks` |
 | Lecture des dossiers | Appli PC : le processus principal liste les dossiers (`electron/list.ts`), la page lit chaque photo par `app://twin-pics/_photo/…`. Site : **File System Access API** (`showDirectoryPicker`, Chrome / Edge), sinon champ `webkitdirectory` (`files.ts`) |
 | Analyse | fichiers lus par la page (2 à la fois), analysés dans des workers (`analyze.worker.ts`), un par cœur moins un (6 au plus) ; EXIF par **exifr** |
-| Photos similaires | **Transformers.js** + ONNX Runtime Web, modèle `onnx-community/dinov2-small` : carte graphique (WebGPU, `fp16`, 44 Mo), sinon processeur (WebAssembly, `q8`, 24 Mo) |
+| Photos similaires | **Transformers.js** + ONNX Runtime Web, modèle `onnx-community/dinov2-small` : carte graphique (WebGPU, `fp16`, 44 Mo), sinon processeur (WebAssembly, `q8`, 24 Mo) ; appli Android : **ONNX Runtime pour Android** (moteur natif, plusieurs cœurs, § 3.7) |
 | Photos inutiles | règles sur des mesures de qualité (`quality.ts`) ; modèle **MobileCLIP-S1** (`Xenova/mobileclip_s1`, partie image) : carte graphique (`fp16`, 43 Mo), sinon processeur (`fp32`, 86 Mo) ; phrases livrées avec l'appli (`junkPrompts.json`), § 4.3 |
 | Hébergement | Site : **GitHub Pages** (`https://daviddza.github.io/twin-pics/`), déployé à chaque push sur `main`. Appli PC : *Releases* GitHub, une par version de `package.json` |
 | Tests | **Vitest** (`tests/`, Node : empreintes, regroupement, tri, liste et suppression de l'appli PC sur un vrai dossier temporaire, traductions) ; **Playwright** (`e2e/` : le site, Chrome installé, téléphone et PC ; `e2e-pc/` : la vraie appli Electron ou l'exe) |
@@ -111,6 +111,7 @@ src/
     nameDate.ts        date de prise de vue lue dans le nom du fichier (code pur), § 3
     display.ts         chemins affichés à partir du dossier analysé
     scan.ts            l'analyse de bout en bout (base, lecture, workers, modèle, paires)
+    nativeModel.ts     modèles sur le moteur natif du téléphone (Android, § 3.7) : carré RVB, « worker » natif
     pool.ts            limiter les tâches simultanées (Limiter), faire travailler des workers (WorkerPool), progression de la reconnaissance (PhotoProgress), workers par modèle
     analyze.worker.ts  une photo : EXIF, décodage, dHash, netteté, miniature, SHA-256, entrée du modèle
     embed.worker.ts    le modèle des photos similaires (vecteur de 384 nombres par photo)
@@ -120,7 +121,8 @@ src/
     db.ts model.ts messages.ts
   components/        écrans et briques (Results, Space, GroupCard, Sorter, SwipeSorter, RemoveDialog, Viewer, StatsDialog…)
   i18n/              un dictionnaire par langue (fr.ts en référence)
-android/             appli Android (Capacitor) : Gallery.java (MediaStore), GalleryPlugin.java, MainActivity.java
+android/             appli Android (Capacitor) : Gallery.java (MediaStore), GalleryPlugin.java, MainActivity.java ;
+                     Models.java + ModelsPlugin.java : moteur natif des modèles (ONNX Runtime pour Android, § 3.7)
 tests/  e2e/  e2e-pc/  e2e-android/  Vitest, Playwright site, appli PC, téléphone simulé (e2e/photos.ts : dossier d'essai)
 scripts/             construction et lancement de l'appli PC, icône (build/icon.ico, depuis public/favicon.svg)
 tools/vitesse/       banc de mesure de vitesse (décodage, modèle sur processeur ou carte graphique), § 3.5
@@ -202,16 +204,18 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
   attendait la fin du téléchargement et de la préparation, ce qui figeait le téléphone.
 - **Écran allumé** pendant l'analyse. Page fermée par Android faute de mémoire : rouverte (ce qui est analysé est en base).
 - **Mémoire** : 3 workers d'analyse au plus (2 si le téléphone a 4 Go ou moins ; une photo de 50 Mpx décodée = 200 Mo) ;
-  sur le processeur, un worker par modèle, **deux** à partir de 8 Go et 8 cœurs (0.12.4, `modelWorkers` ; chacun garde tout
-  le modèle, 100 à 250 Mo). Les deux recherches à modèle sont **cochées au premier lancement**, comme sur
+  les modèles tournent dans le **moteur natif** (0.13, § 3.7) ; s'il échoue, dans la page : un worker par modèle sur le
+  processeur, **deux** à partir de 8 Go et 8 cœurs (0.12.4, `modelWorkers` ; chacun garde tout le modèle, 100 à 250 Mo).
+  Les deux recherches à modèle sont **cochées au premier lancement**, comme sur
   PC (demande de l'utilisateur, 02/12/2026) ; le choix de l'utilisateur est retenu ensuite (`opt-similar`, `opt-junk-model`).
-- **Carte graphique** : WebGPU est dans la WebView depuis sa version 146 (début 2026) ; sinon processeur. Depuis la 0.12.4,
+- **Carte graphique** (modèles de la page seulement, quand le moteur natif manque) : WebGPU est dans la WebView depuis sa
+  version 146 (début 2026) ; sinon processeur. Depuis la 0.12.4,
   une carte graphique sans demi-précision sert quand même, en pleine précision (`gpuDtype`). À vérifier sur un vrai
   téléphone (celui simulé n'en dit rien) : la ligne des résultats le dit. Vitesse : § 3.6.
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.12.4 → code 1204). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.13.0 → code 1300). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
@@ -415,11 +419,45 @@ changer d'autre. **Résultat** (02/12/2026, WebView 124) : page **non isolée**,
 WebView ne le permet pas ; le moteur natif reste la seule voie vers plusieurs cœurs. Même essai : DINOv2 à 929 ms par photo
 sur le téléphone simulé (première mesure affichée par la 0.12.4).
 
-**La vraie solution : un moteur natif** (ROADMAP § 5, point 3) : ONNX Runtime pour Android, appelé par le module Java
-comme la galerie, hors de la WebView. Plusieurs cœurs (XNNPACK, 4 fils), la carte graphique ou la puce d'IA (NNAPI) ;
-décodage réduit par Android (`ImageDecoder`, lit aussi le HEIC). Gain attendu : **5 à 10 fois** sur le processeur, plus
-avec la puce d'IA. Coût : 10 à 20 Mo de plus dans l'appli, les mêmes fichiers de modèles (téléchargés par Java), du code
-Java à écrire et à essayer sur le téléphone simulé. À décider avec l'utilisateur, après la mesure de la 0.12.4.
+**La vraie solution : un moteur natif**, demandé par l'utilisateur le 02/12/2026 (« lance-toi ») et fait en **0.13** :
+§ 3.7.
+
+### 3.7 Moteur natif des modèles (Android, 0.13)
+
+Les deux modèles tournent dans **ONNX Runtime pour Android** (`com.microsoft.onnxruntime:onnxruntime-android`, module
+`ModelsPlugin.java`), hors de la WebView : **plusieurs cœurs par modèle** (la moitié des cœurs, 4 au plus :
+`Models.threads`), code natif au lieu de WebAssembly. Le reste de l'analyse ne change pas.
+
+```
+page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 256 px (squareRgb), base64
+     → ModelsPlugin.embed (Java, une file par modèle) → Models.tensor → ONNX Runtime → vecteur (384 ou 512 nombres)
+```
+
+- **Côté page** (`nativeModel.ts`) : un modèle natif ressemble à un modèle de la page — un `WorkerPool` dont le « worker »
+  (`nativeWorker`) confie chaque photo au téléphone et rend les mêmes messages (`vector`, `failed`) ; `scan.ts` le prend en
+  premier sur Android (`nativeFirst`), et reprend les modèles de la page si le moteur natif échoue (pas de réseau pour le
+  télécharger, erreur de chargement). `model-device` = `wasm` force la page. « Arrêter » coupe le téléchargement natif
+  (`release`).
+- **La photo envoyée** : le carré central de 256 px en RVB (196 Ko, 262 Ko en base64 : le pont de Capacitor ne transporte
+  que du texte), tiré de la petite version que l'analyse prépare déjà (petit côté de 256 px ; une photo plus petite est
+  agrandie, bilinéaire). C'est ce que Transformers.js donne à MobileCLIP (petit côté 256, carré central 256) ; DINOv2
+  prend le carré central de 224 px de ce carré, comme Transformers.js (petit côté 256, carré central 224).
+- **Côté Java** (`Models.java`, code pur, essayé par `ModelsTest`) : couleurs / 255 ; DINOv2 normalisé comme ImageNet
+  (moyenne 0,485 / 0,456 / 0,406, écart type 0,229 / 0,224 / 0,225), MobileCLIP sans normalisation (d'après les
+  `preprocessor_config.json` des deux modèles) ; vecteur = premier jeton de `last_hidden_state` (DINOv2, comme le pipeline
+  `image-feature-extraction`) ou `image_embeds` (MobileCLIP), ramené à une longueur de 1.
+- **Modèles** : les mêmes fichiers que la page sur le processeur — DINOv2 `q8` (`model_quantized.onnx`, 24 Mo),
+  MobileCLIP `fp32` (`vision_model.onnx`, 86 Mo) — téléchargés par Java depuis Hugging Face la première fois, gardés dans
+  le dossier de l'appli (`files/models/`, un fichier `.part` tant que ce n'est pas fini). Progression : événements
+  `progress` du module, même barre que dans la page.
+- **Vecteurs à part** : `NATIVE_IDS` (`…@q8-natif`, `…@fp32-natif`). Mêmes fichiers, mais la préparation diffère d'un
+  pixel (recadrage arrondi, agrandissement) : jamais comparés à ceux de la page. Une galerie déjà reconnue par la 0.12 est
+  recalculée une fois.
+- **Sessions** : une par modèle, préparées à chaque analyse qui en a besoin, libérées à la fin (`release`) ; une file par
+  modèle (une photo à la fois, calculée sur plusieurs cœurs), fermée seulement après le calcul en cours.
+- **Résultats** : « Photos similaires calculées par le téléphone, sur plusieurs cœurs. » et le temps par photo.
+- Pas encore : carte graphique ou puce d'IA du téléphone (NNAPI, à mesurer : beaucoup d'opérations y retombent sur le
+  processeur), décodage par Android (`ImageDecoder` : plus rapide, lirait le HEIC).
 
 ## 4. Tri et suppression
 
@@ -616,6 +654,15 @@ durées par `Intl` (`bytes`, `duration`).
   en portrait (≥ 55 % de la hauteur, sans défilement), côte à côte en paysage et sur PC, trois photos sans changement ;
   Android (fausse galerie) : « Analyser n photos » au-dessus de la liste des dossiers, fermée et ouverte ; avec
   `E2E_MODELE=1` : totaux montrés pendant la reconnaissance tous égaux, temps par photo affiché.
+- **0.13, moteur natif** (§ 3.7) : `nativeModel.test.ts` — carré central de 256 px (photo en largeur, en hauteur, plus
+  petite agrandie sans tache, dégradé gardé), base64 comme Node, « worker » natif (vecteur et temps rendus, échec d'une
+  photo, modèle libéré), chargement (noms de vecteurs à part, progression, « Arrêter » coupe le téléchargement, échec
+  remonté) ; **JUnit** `ModelsTest.java` (`./gradlew testDebugUnitTest`, dans le workflow Android) — carré de 224 px et
+  normalisation d'ImageNet pour DINOv2, carré entier sans normalisation pour MobileCLIP, ordre des pixels, octets sans
+  signe, image refusée, vecteur du premier jeton ramené à 1, fils de calcul, modèle déjà sur le téléphone jamais
+  retéléchargé ; Playwright (fausse galerie, faux moteur) : les deux modèles calculés par le téléphone, temps par photo,
+  aucun téléchargement par la page, modèles libérés ; moteur en panne → modèles de la page ; téléphone simulé
+  (`E2E_MODELE=1`) : vrais modèles natifs, la page de texte reconnue « Document », la rafale proposée.
 - **Mis de côté** (`ignored.test.ts`) : par un bouton, ou par le tri (tout gardé, gardé en partie, nouvelle photo, tris
   différents).
 - **Tri** (`choices.test.ts`) : suggestion seule par défaut, en garder plusieurs ou aucune, groupe trié ou non, choix
@@ -663,7 +710,8 @@ sans elles (photos déjà vues complétées).
 - **Android** : `android.test.ts` (dossiers, corbeille acceptée, refusée, en erreur, annulée par lots, bouton Retour) ;
   `e2e/android.spec.ts` (l'interface avec une fausse galerie, `window.twinPicsAndroid`) ; `e2e-android/` : la **vraie appli
   sur un téléphone simulé** (Android 15, dans GitHub Actions) — autorisation, analyse, paysage, corbeille d'Android,
-  annulation, bouton Retour, modèle des photos similaires. Le résultat et les erreurs sont en annotations du workflow.
+  annulation, bouton Retour, les deux modèles sur le moteur natif (0.13). Le résultat et les erreurs sont en annotations du
+  workflow, avec la ligne des résultats (temps par photo).
   Pièges : Playwright fait croire à la page qu'elle est toujours visible (l'arrière-plan se vérifie par `dumpsys`) ; les
   fenêtres d'Android se trouvent par `uiautomator` ; « … ne répond pas » est normal sur ce téléphone très chargé.
   `i18n.test.ts` : les règles de confidentialité ont les mêmes points dans les 6 langues.

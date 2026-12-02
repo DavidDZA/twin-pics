@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 02/12/2026 (version 0.12.4). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 03/12/2026 (version 0.13.0). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -81,16 +81,22 @@
 > ne calcule que sur un cœur par modèle), temps par photo affiché, carte graphique sans demi-précision utilisée, deux
 > workers par modèle sur un téléphone de 8 Go.
 >
-> **Reprendre ici** (pause le 02/12/2026 ; la 0.12.4 est poussée, exe dans `release/`, pas d'autre branche) :
+> (03/12) **Version 0.13, moteur natif** sur Android, demandé par l'utilisateur le soir du 02/12 (« lance-toi sur le
+> moteur natif ») : les deux modèles tournent dans ONNX Runtime pour Android, sur plusieurs cœurs, hors de la WebView
+> (ARCHITECTURE § 3.7) ; la page reprend la main s'il échoue. Les modèles sont retéléchargés une fois (par l'appli, plus
+> par la page) et la galerie re-reconnue une fois.
+>
+> **Reprendre ici** (03/12/2026 ; la 0.13.0 est poussée, exe dans `release/` ; la branche `android` a servi aux essais
+> du moteur natif sur le téléphone simulé, fusionnée dans `main`) :
 >
 > 0. **Android** :
->    - **par l'utilisateur** : importer la 0.12.4 dans la Play Console (*Tests internes → Créer une version*, AAB
+>    - **par l'utilisateur** : importer la 0.13.0 dans la Play Console (*Tests internes → Créer une version*, AAB
 >      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : grille de
 >      deux photos, bouton « Analyser » en haut, progression de la reconnaissance ;
->    - **vitesse de la reconnaissance** : relever dans la ligne des résultats « calculées par la carte graphique / le
->      processeur » et les **« n s par photo »** de chaque modèle (nouveau en 0.12.4), avec le nombre de photos. Si c'est
->      le processeur à plus d'une seconde par photo (attendu : ARCHITECTURE § 3.6), proposer le **moteur natif** (§ 5,
->      point 3 : 5 à 10 fois plus rapide, 10 à 20 Mo de plus) ; décision de l'utilisateur ;
+>    - **vitesse de la reconnaissance** : relever la ligne des résultats (« calculées par le téléphone, sur plusieurs
+>      cœurs » et les **« n ms par photo »** de chaque modèle) et le nombre de photos, la comparer au téléphone simulé
+>      (ANDROID.md § 4). Encore trop lent ? Pistes : carte graphique ou puce d'IA (NNAPI), décodage par Android
+>      (`ImageDecoder`), ARCHITECTURE § 3.7 ;
 >    - **page des résultats** au téléphone : pas encore allégée (tuiles, boutons, réglages) ; à voir avec l'utilisateur ;
 >    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
 >      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre
@@ -192,9 +198,8 @@ scène à quelques minutes, copies retouchées).
 3. **Android** : ~~galerie, corbeille du système, duels par défaut, paysage~~ — fait le 25/11 (0.12, ARCHITECTURE § 2.3).
    Restent, après le premier essai :
    - **mesures** sur un vrai téléphone : durée, mémoire avec 10 000 photos, carte graphique ou processeur ;
-   - **modèles trop lents** (constaté le 02/12/2026 : « un temps fou ») : moteur natif (ONNX Runtime pour Android, plusieurs
-     fils d'exécution, carte graphique ou puce d'IA par NNAPI), hors de la WebView, qui ne calcule que sur un cœur par
-     modèle (ARCHITECTURE § 3.6) ; à décider après la mesure de la 0.12.4 ;
+   - ~~**modèles trop lents** (constaté le 02/12/2026 : « un temps fou ») : moteur natif~~ — fait le 03/12 (0.13, ONNX Runtime
+     pour Android sur plusieurs cœurs, ARCHITECTURE § 3.7). Reste : carte graphique ou puce d'IA (NNAPI), à mesurer ;
    - analyse **écran éteint** (service au premier plan) si elle dure trop longtemps ;
    - décodage à taille réduite par Android (`ImageDecoder`) : plus rapide, et lit le **HEIC** ;
    - vidéos en double (§ 6.1), WhatsApp par conversation (§ 6.1) ;
