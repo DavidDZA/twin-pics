@@ -60,7 +60,8 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 La version est celle de `package.json` (0.12.1 → code 1201) : elle doit augmenter à chaque envoi dans la Play Console.
 `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe `twin-pics.aab`.
-Les étapes et les erreurs se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les
+Les étapes et les erreurs, signature comprise (taille de la clé décodée, longueur du mot de passe, message de
+jarsigner), se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les
 captures et l'AAB sont dans ses artefacts (connexion requise).
 
 ## 4. À savoir

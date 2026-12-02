@@ -89,11 +89,21 @@ jobs:
             echo "::notice::Secrets ANDROID_KEYSTORE_* absents : pas d'appli signée pour la Play Console."
             exit 0
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-key.p12"
-          jarsigner -keystore "$RUNNER_TEMP/upload-key.p12" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD \
-            -sigalg SHA256withRSA -digestalg SHA-256 -signedjar twin-pics.aab android/app/build/outputs/bundle/release/app-release.aab upload
+          # Chaque échec est remonté en annotation (lisible sans connexion), sans jamais afficher le mot de passe.
+          if ! echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-key.p12" 2> "$RUNNER_TEMP/b64.err"; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 illisible (pas du base64 valide) : $(head -1 "$RUNNER_TEMP/b64.err")"
+            exit 1
+          fi
+          echo "::notice::Clé décodée : $(stat -c %s "$RUNNER_TEMP/upload-key.p12") octets ; mot de passe : ${#KEYSTORE_PASSWORD} caractères."
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          [ -f "$aab" ] || { echo "::error::$aab introuvable après l'essai sur le téléphone simulé."; exit 1; }
+          if ! jarsigner -keystore "$RUNNER_TEMP/upload-key.p12" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD \
+              -sigalg SHA256withRSA -digestalg SHA-256 -signedjar twin-pics.aab "$aab" upload > "$RUNNER_TEMP/sign.log" 2>&1; then
+            grep -v '^$' "$RUNNER_TEMP/sign.log" | tail -6 | sed 's/^/::error::/'
+            exit 1
+          fi
           rm "$RUNNER_TEMP/upload-key.p12"
-          jarsigner -verify twin-pics.aab | tail -1
+          echo "::notice::$(jarsigner -verify twin-pics.aab | tail -1)"
 
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main'
