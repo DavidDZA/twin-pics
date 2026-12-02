@@ -38,12 +38,12 @@ const JUNK_KEY = 'opt-junk-model';
 /** Site : accès aux dossiers de la dernière fois (meta) ; `folder` : le seul, jusqu'à la 0.7. */
 const FOLDERS_META = 'folders';
 
-/** Une option de la page de départ, retenue (cochée par défaut ; pas sur un téléphone : long, et un gros téléchargement). */
+/** Une option de la page de départ : cochée au premier lancement (PC et téléphone), puis le choix de l'utilisateur est retenu. */
 function readOption(key: string): boolean {
   try {
-    return (localStorage.getItem(key) ?? String(!android)) === 'true';
+    return localStorage.getItem(key) !== 'false';
   } catch {
-    return !android;
+    return true;
   }
 }
 

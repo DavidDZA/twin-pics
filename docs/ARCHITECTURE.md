@@ -193,16 +193,18 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
   ferait refuser toute la demande). Refus : on reste devant le récapitulatif. « Annuler » les sort de la corbeille
   (Android redemande).
 - **Bouton Retour** (`back.ts`) : ferme la dernière chose ouverte ; sinon l'appli passe en arrière-plan sans se fermer.
+- **Arrêter** : coupe aussi un modèle en cours de chargement (`loadModel` reçoit le signal) ; avant la 0.12.2, l'arrêt
+  attendait la fin du téléchargement et de la préparation, ce qui figeait le téléphone.
 - **Écran allumé** pendant l'analyse. Page fermée par Android faute de mémoire : rouverte (ce qui est analysé est en base).
 - **Mémoire** : 3 workers d'analyse au plus (2 si le téléphone a 4 Go ou moins ; une photo de 50 Mpx décodée = 200 Mo), un
-  seul worker par modèle sur le processeur. Les deux recherches à modèle sont **décochées au départ** (longues, gros
-  téléchargement), à revoir après les mesures.
+  seul worker par modèle sur le processeur. Les deux recherches à modèle sont **cochées au premier lancement**, comme sur
+  PC (demande de l'utilisateur, 02/12/2026) ; le choix de l'utilisateur est retenu ensuite (`opt-similar`, `opt-junk-model`).
 - **Carte graphique** : WebGPU est dans la WebView depuis sa version 146 (début 2026) ; sinon processeur. À mesurer sur un
   vrai téléphone (celui simulé n'en dit rien).
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.12.1 → code 1201). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.12.2 → code 1202). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.

@@ -22,6 +22,18 @@ test('départ : promesse, confidentialité, option des photos similaires', async
   await expect(page.getByText(/Un modèle de 45 Mo/)).toBeVisible();
 });
 
+test('Arrêter pendant le chargement du modèle : retour au départ tout de suite', async ({ page, context }) => {
+  // Téléchargement qui ne répond jamais (réseau lent d'un téléphone) : l'arrêt n'attend plus la fin du chargement.
+  await context.route(/huggingface\.co|hf\.co/, () => undefined);
+  await page.goto('/');
+  await expect(page.getByRole('checkbox', { name: /photos similaires/ })).toBeChecked();
+  await page.getByRole('checkbox', { name: /documents, tickets et mèmes/ }).uncheck();
+  await openPhotos(page);
+  await expect(page.getByText(/Téléchargement du modèle|Préparation du modèle/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(page.getByText('Retrouve tes photos en double')).toBeVisible({ timeout: 5_000 });
+});
+
 test('trouve les copies exactes et les quasi identiques', async ({ page }) => {
   await analyze(page);
   // 15 photos lisibles, dont 7 ratées (la photo cassée, le HEIC et la vidéo sont à part).

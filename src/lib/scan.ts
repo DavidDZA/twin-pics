@@ -155,25 +155,36 @@ interface Model {
 
 /**
  * Charge un modèle dans un worker (et un second sur le processeur, deux fois plus rapide à deux). `make` crée le
- * worker (écrit en toutes lettres pour que Vite l'empaquette) ; `idOf` nomme la version du modèle.
+ * worker (écrit en toutes lettres pour que Vite l'empaquette) ; `idOf` nomme la version du modèle. « Arrêter » coupe
+ * aussi un chargement en cours (téléchargement, préparation) : sans cela, l'arrêt attendait sa fin, des minutes sur un
+ * téléphone, processeur occupé.
  */
-async function loadModel(make: () => Worker, idOf: (dtype: string) => string, onBytes: (loaded: number, total: number, cached: boolean) => void): Promise<Model> {
+async function loadModel(
+  make: () => Worker,
+  idOf: (dtype: string) => string,
+  onBytes: (loaded: number, total: number, cached: boolean) => void,
+  signal: AbortSignal,
+): Promise<Model> {
   const start = (device: 'auto' | 'wasm') =>
     new Promise<{ worker: Worker; device: ModelDevice; dtype: string }>((resolve, reject) => {
+      if (signal.aborted) return reject(abortError());
       const worker = make();
+      const stop = (err: Error) => {
+        signal.removeEventListener('abort', onAbort);
+        worker.terminate();
+        reject(err);
+      };
+      const onAbort = () => stop(abortError());
+      signal.addEventListener('abort', onAbort, { once: true });
       worker.onmessage = (e: MessageEvent<EmbedMessage>) => {
         const m = e.data;
         if (m.type === 'progress') onBytes(m.loaded, m.total, m.cached);
-        else if (m.type === 'ready') resolve({ worker, device: m.device, dtype: m.dtype });
-        else if (m.type === 'error') {
-          worker.terminate();
-          reject(new Error(m.error));
-        }
+        else if (m.type === 'ready') {
+          signal.removeEventListener('abort', onAbort);
+          resolve({ worker, device: m.device, dtype: m.dtype });
+        } else if (m.type === 'error') stop(new Error(m.error));
       };
-      worker.onerror = (e) => {
-        worker.terminate();
-        reject(new Error(e.message || 'worker'));
-      };
+      worker.onerror = (e) => stop(new Error(e.message || 'worker'));
       worker.postMessage({ type: 'load', device } satisfies EmbedRequest);
     });
   const first = await start(forcedDevice());
@@ -183,7 +194,7 @@ async function loadModel(make: () => Worker, idOf: (dtype: string) => string, on
     try {
       workers.push((await start('wasm')).worker);
     } catch {
-      // Un seul worker : plus lent, mais ça marche.
+      // Un seul worker : plus lent, mais ça marche (arrêté : le premier est coupé avec les autres, plus bas).
     }
   }
   return { pool: new WorkerPool(workers), id: idOf(first.dtype), device: first.device };
@@ -258,8 +269,8 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     all.filter((r) => !r.error),
     (r) => r.clipModel,
   );
-  const dino = opts.similar && !dinoReady ? slot((b) => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b)) : null;
-  const clip = opts.junkModel && !clipReady ? slot((b) => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b)) : null;
+  const dino = opts.similar && !dinoReady ? slot((b) => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b, signal)) : null;
+  const clip = opts.junkModel && !clipReady ? slot((b) => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b, signal)) : null;
   /** Le worker ne connaît que la date EXIF : une photo datée par son nom demande son entrée du modèle d'office. */
   const wantPixels = (row: PhotoRow): AnalyzeRequest['wantPixels'] => (clip || (dino && nameTime(row.path) !== undefined) ? 'all' : dino ? 'dated' : 'none');
 

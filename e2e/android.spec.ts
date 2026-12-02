@@ -61,6 +61,10 @@ async function openPhone(page: Page, access: Fake['access'], answer: Fake['answe
 const set = (page: Page, v: Partial<Fake>) => page.evaluate((x) => Object.assign((window as unknown as { fakePhone: Fake }).fakePhone, x), v);
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { fakePhone: Fake }).fakePhone.calls);
 const back = (page: Page) => page.evaluate(() => window.twinPicsBack!());
+/** Décoche les deux recherches à modèle (cochées au premier lancement) : analyse rapide, sans téléchargement. */
+const withoutModels = async (page: Page) => {
+  for (const name of [/photos similaires/, /documents, tickets et mèmes/]) await page.getByRole('checkbox', { name }).uncheck();
+};
 const noScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
 test('première ouverture : autorisation, refus, photos choisies', async ({ page }, info) => {
@@ -70,9 +74,9 @@ test('première ouverture : autorisation, refus, photos choisies', async ({ page
   await expect(page.getByRole('button', { name: 'Choisir un dossier de photos' })).toHaveCount(0);
   await expect(page.getByText('Télécharger l’appli PC')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Confidentialité' })).toHaveAttribute('href', /confidentialite\.html$/);
-  // Recherches longues : décochées au départ sur un téléphone.
-  await expect(page.getByRole('checkbox', { name: /photos similaires/ })).not.toBeChecked();
-  await expect(page.getByRole('checkbox', { name: /documents, tickets et mèmes/ })).not.toBeChecked();
+  // Recherches à modèle : cochées au premier lancement, comme sur PC.
+  await expect(page.getByRole('checkbox', { name: /photos similaires/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /documents, tickets et mèmes/ })).toBeChecked();
 
   await page.getByRole('button', { name: 'Autoriser l’accès à mes photos' }).click();
   await expect(page.getByText('Twin Pics n’a pas accès à tes photos.')).toBeVisible();
@@ -112,6 +116,7 @@ test('dossiers : décochés, retenus ; plus rien à analyser', async ({ page }, 
 
 test('analyse, tri, corbeille du téléphone : refusée, acceptée, annulée', async ({ page }, info) => {
   await openPhone(page, 'all');
+  await withoutModels(page);
   await page.getByRole('button', { name: /^Analyser/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 30_000 });
   expect((await calls(page)).filter((c) => c.startsWith('écran'))).toEqual(['écran true', 'écran false']);
@@ -156,6 +161,7 @@ test('photo disparue entre la liste et la lecture : l’analyse continue', async
     const id = Number(route.request().url().split('/').pop());
     return id === lost ? route.fulfill({ status: 404 }) : route.fulfill({ body: fs.readFileSync(files[id - 1].file) });
   });
+  await withoutModels(page);
   await page.getByRole('button', { name: /^Analyser/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 30_000 });
   // La photo cassée du dossier d'essai, et celle qui a disparu.
@@ -165,6 +171,7 @@ test('photo disparue entre la liste et la lecture : l’analyse continue', async
 test('bouton Retour : visionneuse, tri, résultats, puis plus rien', async ({ page }) => {
   await openPhone(page, 'all');
   expect(await back(page)).toBe(false);
+  await withoutModels(page);
   await page.getByRole('button', { name: /^Analyser/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Stats et badges' }).click();

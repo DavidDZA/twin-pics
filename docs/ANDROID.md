@@ -4,15 +4,16 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 25/11/2026 (version 0.12.1)
+## État au 02/12/2026 (version 0.12.2)
 
 | Étape | État |
 |---|---|
 | Code, 6 langues, tests, docs, règles de confidentialité | fait |
 | Compilation et essai sur téléphone simulé (GitHub Actions) | vert |
-| Secrets de signature dans le dépôt `twin-pics` | **à faire** (§ 1) ; sans eux, le workflow est vert mais ne produit pas `twin-pics.aab` |
-| Appli dans la Play Console, test interne | **à faire** (§ 1) |
-| Premier essai sur un vrai téléphone, mesures | **à faire** (§ 2) |
+| Secrets de signature dans le dépôt `twin-pics` | fait (02/12) ; le mot de passe est celui de `mot-de-passe.txt`, à côté de la clé |
+| Appli dans la Play Console, test interne | fait (02/12, 0.12.1 publiée) ; chaque version suivante : nouvel AAB à importer (§ 3) |
+| Premier essai sur un vrai téléphone, mesures | **en cours** (§ 2) ; 0.12.1 essayée le 02/12 : gel après « Arrêter » (corrigé en 0.12.2), nombre de photos inchangé en décochant un dossier (à éclaircir, ROADMAP « Reprendre ici ») |
+| 0.12.2 dans la Play Console | **à faire** par l'utilisateur (§ 3) |
 | Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
@@ -58,7 +59,9 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 ## 3. Chaque nouvelle version
 
-La version est celle de `package.json` (0.12.1 → code 1201) : elle doit augmenter à chaque envoi dans la Play Console.
+Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
+qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
+Store, sans nouveau lien. La version est celle de `package.json` (0.12.2 → code 1202) : elle doit augmenter à chaque envoi dans la Play Console.
 `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe `twin-pics.aab`.
 Les étapes et les erreurs, signature comprise (taille de la clé décodée, longueur du mot de passe, message de
 jarsigner), se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les

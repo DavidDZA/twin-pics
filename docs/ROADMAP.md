@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 25/11/2026 (version 0.12.1). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 02/12/2026 (version 0.12.2). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -64,10 +64,23 @@
 > corbeille du téléphone, bouton Retour, paysage ; essayée sur un téléphone simulé à chaque push. **0.12.1** : pied de page du site, qui débordait au
 > téléphone (la 0.12.0, poussée trop vite, avait ce défaut : ARCHITECTURE § 6).
 >
-> **Reprendre ici** (projet en pause depuis le 25/11/2026, à la demande de l'utilisateur ; rien en cours : la 0.12.1 est
-> publiée, `main` est vert, exe dans `release/`, pas d'autre branche) :
+> (02/12) **Android en test interne** dans la Play Console (secrets de signature posés, appli créée, 0.12.1 publiée).
+> **Version 0.12.2** : « photos similaires » et « documents, tickets et mèmes » cochés au premier lancement aussi sur
+> Android (demande de l'utilisateur), choix retenu ensuite ; « Arrêter » coupe aussi un modèle en cours de
+> téléchargement ou de préparation (l'arrêt attendait la fin du chargement : sur le téléphone, appli figée, redémarrage).
 >
-> 0. **Android, par l'utilisateur** : secrets de signature, appli dans la Play Console, test interne, premier essai et mesures.
+> **Reprendre ici** (pause le 02/12/2026 ; la 0.12.2 est poussée, exe dans `release/`, pas d'autre branche) :
+>
+> 0. **Android** :
+>    - **par l'utilisateur** : importer la 0.12.2 dans la Play Console (*Tests internes → Créer une version*, AAB
+>      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : cases
+>      cochées au départ, « Arrêter » pendant l'analyse ;
+>    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
+>      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre
+>      (bouton « Analyser N photos », compte du dossier, résultats ?), quel dossier, et si la case se décoche bien ;
+>    - **mesures** du premier essai (ANDROID.md § 2) : nombre de photos, durée, carte graphique ou processeur.
+>    - Le gel après « Arrêter » est corrigé en 0.12.2 ; s'il revient, penser à la mémoire (modèle rechargé à chaque
+>      analyse relancée).
 >    Pas à pas et état : [ANDROID.md](ANDROID.md). **Jamais essayée sur un vrai téléphone.** Ensuite, selon les mesures : § 5,
 >    point 3.
 >

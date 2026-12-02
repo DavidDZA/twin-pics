@@ -133,7 +133,8 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
   await expect(analyze).toBeVisible({ timeout: 30_000 });
   screenshot('android-depart.png');
 
-  await inFrench(page);
+  // Sans les modèles (décochés, comme par l'utilisateur) : ils ont leur propre essai, plus bas.
+  await inFrench(page, { 'opt-similar': 'false', 'opt-junk-model': 'false' });
   await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 120_000 });
   screenshot('android-resultats.png');
@@ -201,7 +202,7 @@ test('modèle des photos similaires dans la WebView', async () => {
   test.skip(!process.env.E2E_MODELE, 'télécharge le modèle : E2E_MODELE=1');
   for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION']) shell(`pm grant ${PKG} android.permission.${p}`);
   const page = await open();
-  await inFrench(page, { 'opt-similar': 'true' });
+  await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'false' });
   await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 200_000 });
   await expect(page.getByText(/Photos similaires calculées par/)).toBeVisible();
