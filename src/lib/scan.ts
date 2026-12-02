@@ -73,7 +73,11 @@ export interface ScanResult {
 const SAVE_EVERY = 100;
 /** Fichiers lus en même temps : un disque dur ralentit beaucoup s'il doit sauter d'un fichier à l'autre. */
 const READS_AT_ONCE = 2;
-/** Petites versions en attente des modèles (≈ 350 Ko chacune) : au-delà, l'analyse attend les modèles. */
+/**
+ * Petites versions en attente des modèles (≈ 350 Ko chacune). Pendant l'analyse, une photo qui ne trouve pas de place
+ * (file pleine, modèle pas encore prêt) n'attend pas : elle est relue pour le modèle juste après. Avant la 0.12.3,
+ * l'analyse attendait ici : vite jusqu'à 64 photos, puis au pas du modèle (téléchargement compris) sur le téléphone.
+ */
 const MODEL_QUEUE = 64;
 
 function abortError(): DOMException {
@@ -271,15 +275,22 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
   );
   const dino = opts.similar && !dinoReady ? slot((b) => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b, signal)) : null;
   const clip = opts.junkModel && !clipReady ? slot((b) => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b, signal)) : null;
-  /** Le worker ne connaît que la date EXIF : une photo datée par son nom demande son entrée du modèle d'office. */
-  const wantPixels = (row: PhotoRow): AnalyzeRequest['wantPixels'] => (clip || (dino && nameTime(row.path) !== undefined) ? 'all' : dino ? 'dated' : 'none');
+  /**
+   * Le worker ne connaît que la date EXIF : une photo datée par son nom demande son entrée du modèle d'office. Rien pour
+   * un modèle pas encore prêt ou une file pleine : la photo lui sera confiée après l'analyse.
+   */
+  const wantPixels = (row: PhotoRow): AnalyzeRequest['wantPixels'] => {
+    if (modelQueue.full) return 'none';
+    const d = !!dino?.model;
+    return clip?.model || (d && nameTime(row.path) !== undefined) ? 'all' : d ? 'dated' : 'none';
+  };
 
+  const modelQueue = new Limiter(MODEL_QUEUE);
   const analyzers = new WorkerPool<AnalyzeRequest, AnalyzeResult>(
     Array.from({ length: Math.max(1, Math.min(poolSize(), todo.length || 1)) }, () => new Worker(new URL('./analyze.worker.ts', import.meta.url), { type: 'module' })),
   );
   const reads = new Limiter(READS_AT_ONCE);
   const inFlight = new Limiter(poolSize() + READS_AT_ONCE + 2);
-  const modelQueue = new Limiter(MODEL_QUEUE);
   const onAbort = () => {
     analyzers.terminate(abortError());
     for (const s of slots) void s.promise.then((m) => m?.pool.terminate(abortError()));
@@ -296,13 +307,18 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     if (t.length) await db.thumbs.bulkPut(t);
   };
 
-  // Un modèle, pour une photo : attend son tour (au plus MODEL_QUEUE en attente), puis le vecteur.
+  // Un modèle, pour une photo. Pendant l'analyse (`wait` faux) : seulement s'il est prêt et que la file a de la place,
+  // sinon la photo est relue après (elle n'est pas dans `sent`). Après l'analyse : attend son tour.
   let vectorsAsked = 0;
   let vectorsDone = 0;
   let analysisDone = false;
   const modelJobs: Promise<void>[] = [];
-  const toModel = async (row: PhotoRow, pixels: Pixels, s: Slot, save: (row: PhotoRow, vector: Float32Array, id: string) => void) => {
-    await modelQueue.acquire();
+  const sentDino = new Set<string>();
+  const sentClip = new Set<string>();
+  const toModel = async (row: PhotoRow, pixels: Pixels, s: Slot, save: (row: PhotoRow, vector: Float32Array, id: string) => void, sent: Set<string>, wait: boolean) => {
+    if (wait) await modelQueue.acquire();
+    else if (!s.model || !modelQueue.tryAcquire()) return;
+    sent.add(row.key);
     vectorsAsked++;
     const job = (async () => {
       try {
@@ -323,14 +339,11 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
   };
   const saveDino = (row: PhotoRow, v: Float32Array, id: string) => ((row.emb = v), (row.embModel = id));
   const saveClip = (row: PhotoRow, v: Float32Array, id: string) => ((row.clip = v), (row.clipModel = id));
-  /** Envoie la petite version aux modèles qui en ont besoin (une copie pour le second : elle est transférée). */
-  const toModels = async (row: PhotoRow, pixels: Pixels, needDino: boolean, needClip: boolean) => {
-    if (needDino && dino && needClip && clip) {
-      const copy: Pixels = { ...pixels, data: new Uint8ClampedArray(pixels.data) };
-      await toModel(row, copy, dino, saveDino);
-      await toModel(row, pixels, clip, saveClip);
-    } else if (needDino && dino) await toModel(row, pixels, dino, saveDino);
-    else if (needClip && clip) await toModel(row, pixels, clip, saveClip);
+  /** Envoie la petite version aux modèles qui en ont besoin (une copie pour le premier : elle est transférée). */
+  const toModels = async (row: PhotoRow, pixels: Pixels, needDino: boolean, needClip: boolean, wait: boolean) => {
+    const both = needDino && !!dino && needClip && !!clip;
+    if (needDino && dino) await toModel(row, both ? { ...pixels, data: new Uint8ClampedArray(pixels.data) } : pixels, dino, saveDino, sentDino, wait);
+    if (needClip && clip) await toModel(row, pixels, clip, saveClip, sentClip, wait);
   };
 
   /** Lit le fichier d'une photo (2 à la fois) et le confie à un worker d'analyse. */
@@ -359,7 +372,7 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
           analyzed++;
           if (pendingRows.length >= SAVE_EVERY) writes.push(flush());
           onProgress({ phase: 'analyze', done: analyzed, total: todo.length });
-          if (pixels) await toModels(row, pixels, shotTime(row) !== undefined, true);
+          if (pixels) await toModels(row, pixels, shotTime(row) !== undefined, true, false);
         }),
       ),
     );
@@ -375,9 +388,8 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
       }
       if (signal.aborted) throw abortError();
       // Photos déjà analysées sans vecteur d'un modèle : relues une fois pour tous les modèles qui leur manquent.
-      const asked = new Set(todo.filter((r) => !r.error).map((r) => r.key));
-      const dinoMissing = new Set(dino?.model ? needsVector([...rows.values()]).filter((r) => r.embModel !== dino.model!.id && !asked.has(r.key)).map((r) => r.key) : []);
-      const clipMissing = new Set(clip?.model ? [...rows.values()].filter((r) => !r.error && r.clipModel !== clip.model!.id && !asked.has(r.key)).map((r) => r.key) : []);
+      const dinoMissing = new Set(dino?.model ? needsVector([...rows.values()]).filter((r) => r.embModel !== dino.model!.id && !sentDino.has(r.key)).map((r) => r.key) : []);
+      const clipMissing = new Set(clip?.model ? [...rows.values()].filter((r) => !r.error && r.clipModel !== clip.model!.id && !sentClip.has(r.key)).map((r) => r.key) : []);
       const missing = [...rows.values()].filter((r) => dinoMissing.has(r.key) || clipMissing.has(r.key));
       onProgress({ phase: 'similar', done: vectorsDone, total: vectorsAsked + dinoMissing.size + clipMissing.size });
       await Promise.all(
@@ -387,7 +399,7 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
             const buffer = await read(row).catch(() => null);
             if (!buffer) return;
             const res = await analyzers.call({ id: 0, buffer, mode: 'pixels', needSha: false, wantPixels: 'all' }, [buffer]);
-            if (res.pixels) await toModels(row, res.pixels, dinoMissing.has(row.key), clipMissing.has(row.key));
+            if (res.pixels) await toModels(row, res.pixels, dinoMissing.has(row.key), clipMissing.has(row.key), true);
           }),
         ),
       );

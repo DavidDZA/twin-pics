@@ -21,6 +21,9 @@ export const KEY_DIR = path.join(import.meta.dirname, '.photos', 'Clé');
 /** Des photos sans date EXIF, datées par leur nom : une rafale presque identique, une autre au cadrage décalé (modèle). */
 export const NAMED_DIR = path.join(import.meta.dirname, '.photos', 'Sans date');
 
+/** Beaucoup de photos (80, plus que la file des modèles) prises à la suite : l'analyse ne doit pas attendre les modèles. */
+export const MANY_DIR = path.join(import.meta.dirname, '.photos', 'Beaucoup');
+
 /** Site : ajoute le dossier d'essai par le champ d'envoi (la fenêtre de choix ne s'automatise pas), puis « Analyser ». */
 export async function openPhotos(page: Page, analyze = 'Analyser'): Promise<void> {
   await page.getByTestId('folder-input').setInputFiles(PHOTOS_DIR);
@@ -86,6 +89,15 @@ export async function makePhotos(): Promise<void> {
   fs.writeFileSync(path.join(ratees, 'Screenshot_20240714-101112.png'), await sharp(screenSvg('Marie', '#075e54', ['Salut !', 'On se voit demain ?', 'Oui, où ça ?', 'Au café de la plage', 'À 15 h ?'])).png().toBuffer());
   fs.writeFileSync(path.join(ratees, 'Screenshot_20240802-184501.png'), await sharp(screenSvg('Paul', '#3b5998', ['Tu as les photos ?', 'Lesquelles ?', 'Celles du mariage', 'Je les envoie ce soir', 'Merci !', 'De rien'])).png().toBuffer());
   fs.writeFileSync(path.join(ratees, 'page.jpg'), await sharp(pageSvg()).withExif(exif('2023:02:01 09:00:00')).jpeg({ quality: 85 }).toBuffer());
+
+  // Beaucoup de photos : petites, une par seconde.
+  fs.mkdirSync(MANY_DIR, { recursive: true });
+  for (let i = 0; i < 80; i++) {
+    const s = String(i % 60).padStart(2, '0');
+    const m = String(Math.floor(i / 60)).padStart(2, '0');
+    const img = await sharp(photoSvg(100 + i, 320, 240)).withExif(exif(`2023:08:01 12:${m}:${s}`)).jpeg({ quality: 80 }).toBuffer();
+    fs.writeFileSync(path.join(MANY_DIR, `IMG_${String(i).padStart(3, '0')}.jpg`), img);
+  }
 
   // Sans date EXIF.
   fs.mkdirSync(NAMED_DIR, { recursive: true });

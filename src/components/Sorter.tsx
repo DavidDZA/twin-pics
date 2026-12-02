@@ -10,6 +10,8 @@
  * tout seul quand il reste des photos gardées ensemble (deux ou plus ; une seule pour les photos inutiles).
  * Chaque photo a un bouton « Plein écran » (la visionneuse, flèches pour passer aux autres photos du groupe).
  * Rien n'est supprimé ici : les choix sont retenus, la suppression se fait à la fin (`RemoveDialog`).
+ * Au téléphone (`useCompact`, `phone.css`), les photos d'abord : une barre d'une ligne, l'aide seulement au premier
+ * geste (`helpSeen.ts`), les noms posés sur les photos, les actions rares dans « Plus d'actions ».
  */
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,6 +44,8 @@ import { SwipeSorter, swipeQueue } from './SwipeSorter';
 import { useBack } from '../lib/back';
 import { useView, VIEWS, type SortView } from './useView';
 import { Viewer } from './Viewer';
+import { useCompact } from './useCompact';
+import { helpClass, markSeen } from './helpSeen';
 
 /** Au-delà, la grille montre les miniatures (une photo de 12 Mpx décodée occupe ≈ 48 Mo). */
 const FULL_IMAGES_MAX = 12;
@@ -136,15 +140,16 @@ export function Sorter({ groups, start, review, photos, files, marks, pending, o
       <div className="sorter-bar">
         <strong className="where">{swiping ? T.sort.photoOf(pos + 1, queue.length) : group ? T.sort.groupOf(index + 1, groups.length) : title}</strong>
         <div className="view-switch" role="group" aria-label={T.sort.view}>
-          <span className="muted small">{T.sort.view}</span>
+          <span className="muted small view-label">{T.sort.view}</span>
           {VIEWS[family].map((v) => (
             <button key={v} className={view === v ? 'toggle on' : 'toggle'} aria-pressed={view === v} onClick={() => changeView(v)}>
               {viewName[v]}
             </button>
           ))}
         </div>
-        <button className="secondary" onClick={onClose}>
-          {T.sort.close}
+        <button className="secondary close" onClick={onClose} aria-label={T.sort.close}>
+          <span className="long">{T.sort.close}</span>
+          <span className="short">{T.sort.closeShort}</span>
         </button>
       </div>
 
@@ -224,6 +229,7 @@ interface GroupProps {
 }
 
 function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSkip, onValidate, onIgnore }: GroupProps) {
+  const compact = useCompact();
   const [choice, setChoice] = useState<Choice>(() => initialChoice(group, photos, marks));
   const canDuel = group.members.length > 2 && !group.junk;
   const [duel, setDuel] = useState<Duel | null>(() => (view === 'duel' && canDuel && !isSorted(group, photos, marks) ? startDuel(group) : null));
@@ -254,6 +260,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
 
   const pick = (winner: number) => {
     const next = pickWinner(duel!, winner);
+    markSeen('duel');
     addStats({ duels: 1 });
     setDuel(next);
     if (duelDone(next)) setChoice(onlyKeep(group, photos, next.champion));
@@ -264,7 +271,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
       <span className={`chip ${group.kind}`}>{T.results.kinds[group.kind]}</span>
       {group.junk && <span className="chip junk-reason">{reasonsText([group.junk.main])}</span>}
       <span>{T.group.photos(group.members.length)}</span>
-      <span className="muted">{photos[group.members[0]].time ? dateTime(photos[group.members[0]].time!) : T.group.noDate}</span>
+      <span className="muted date">{photos[group.members[0]].time ? dateTime(photos[group.members[0]].time!) : T.group.noDate}</span>
       {inDuel ? (
         <span className="muted">{T.sort.duelOf(duel!.next, group.members.length - 1)}</span>
       ) : (
@@ -293,7 +300,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
     return (
       <div className="sorter-body duel">
         {head}
-        <p className="muted small hint">{T.sort.duelHelp}</p>
+        <p className={helpClass('duel')}>{T.sort.duelHelp}</p>
         <ul className="duel-photos">
           <li className="vs" aria-hidden="true">
             VS
@@ -308,7 +315,8 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
                     <PhotoImage file={files.get(p.key)} thumb={thumbs.get(p.key)} full />
                     {i === group.best && (
                       <span className="badge">
-                        {T.group.suggestion} · {T.group.reasons[group.reason]}
+                        {T.group.suggestion}
+                        <span className="why"> · {T.group.reasons[group.reason]}</span>
                       </span>
                     )}
                   </button>
@@ -337,6 +345,30 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
     );
   }
 
+  const quick = (
+    <div className="quick">
+      {!group.junk && (
+        <button className="secondary" onClick={() => setChoice(suggestionOnly(group, photos))}>
+          {T.sort.suggestionOnly}
+        </button>
+      )}
+      <button className="secondary" onClick={() => setChoice(allAs(group, photos, 'keep'))}>
+        {T.sort.keepAll}
+      </button>
+      <button className="secondary" onClick={() => setChoice(allAs(group, photos, 'remove'))}>
+        {T.sort.removeAll}
+      </button>
+      <button className="secondary" onClick={onIgnore}>
+        {group.junk ? T.group.wrongJunk : T.group.wrong}
+      </button>
+      {view === 'duel' && canDuel && (
+        <button className="secondary" onClick={() => setDuel(startDuel(group))}>
+          {T.sort.redoDuels}
+        </button>
+      )}
+    </div>
+  );
+
   const n = group.members.length;
   const cols = n <= 2 ? 2 : n <= 4 ? (n === 3 ? 3 : 2) : n <= 9 ? 3 : 4;
   const rows = Math.ceil(n / cols);
@@ -344,7 +376,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
   return (
     <div className="sorter-body grid">
       {head}
-      <p className="muted small hint">
+      <p className={helpClass('grid')}>
         {T.sort.gridHelp} <span className="keys">{T.sort.keysHelp}</span>
       </p>
       <ul className="grid-photos" style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
@@ -360,7 +392,8 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
                   <span className="state">{mark === 'keep' ? `✓ ${T.sort.kept}` : `✕ ${T.sort.removed}`}</span>
                   {i === group.best && (
                     <span className="badge">
-                      {T.group.suggestion} · {T.group.reasons[group.reason]}
+                      {T.group.suggestion}
+                      <span className="why"> · {T.group.reasons[group.reason]}</span>
                     </span>
                   )}
                   {k < 9 && <span className="key">{k + 1}</span>}
@@ -388,27 +421,14 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
       )}
       {keep >= (group.junk ? 1 : 2) && <p className="muted small aside">{T.sort.aside}</p>}
       <div className="sorter-actions">
-        <div className="quick">
-          {!group.junk && (
-            <button className="secondary" onClick={() => setChoice(suggestionOnly(group, photos))}>
-              {T.sort.suggestionOnly}
-            </button>
-          )}
-          <button className="secondary" onClick={() => setChoice(allAs(group, photos, 'keep'))}>
-            {T.sort.keepAll}
-          </button>
-          <button className="secondary" onClick={() => setChoice(allAs(group, photos, 'remove'))}>
-            {T.sort.removeAll}
-          </button>
-          <button className="secondary" onClick={onIgnore}>
-            {group.junk ? T.group.wrongJunk : T.group.wrong}
-          </button>
-          {view === 'duel' && canDuel && (
-            <button className="secondary" onClick={() => setDuel(startDuel(group))}>
-              {T.sort.redoDuels}
-            </button>
-          )}
-        </div>
+        {compact ? (
+          <details className="more-actions">
+            <summary>{T.sort.moreActions}</summary>
+            {quick}
+          </details>
+        ) : (
+          quick
+        )}
         <div className="nav">
           <button className="secondary" onClick={onPrev} disabled={!hasPrev}>
             ‹ {T.sort.prev}
@@ -416,7 +436,13 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
           <button className="secondary" onClick={onSkip}>
             {T.sort.skip}
           </button>
-          <button className="primary" onClick={() => onValidate(choice)}>
+          <button
+            className="primary"
+            onClick={() => {
+              markSeen('grid');
+              onValidate(choice);
+            }}
+          >
             {T.sort.validate} ›
           </button>
         </div>

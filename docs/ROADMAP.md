@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 02/12/2026 (version 0.12.2). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 02/12/2026 (version 0.12.3). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -69,12 +69,20 @@
 > Android (demande de l'utilisateur), choix retenu ensuite ; « Arrêter » coupe aussi un modèle en cours de
 > téléchargement ou de préparation (l'arrêt attendait la fin du chargement : sur le téléphone, appli figée, redémarrage).
 >
-> **Reprendre ici** (pause le 02/12/2026 ; la 0.12.2 est poussée, exe dans `release/`, pas d'autre branche) :
+> (02/12) **Version 0.12.3**, après l'essai de la 0.12.2 sur le téléphone (90 photos) : l'analyse **n'attend plus les
+> modèles** (elle s'arrêtait à 65 photos puis avançait d'environ 30 s par photo ; ARCHITECTURE § 3, étape 3) ; au
+> téléphone, **les photos d'abord** dans le tri (ARCHITECTURE § 4.1) ; nombres de photos des dossiers **à jour après une
+> suppression** (ARCHITECTURE § 2.3).
+>
+> **Reprendre ici** (pause le 02/12/2026 ; la 0.12.3 est poussée, exe dans `release/`, pas d'autre branche) :
 >
 > 0. **Android** :
->    - **par l'utilisateur** : importer la 0.12.2 dans la Play Console (*Tests internes → Créer une version*, AAB
->      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : cases
->      cochées au départ, « Arrêter » pendant l'analyse ;
+>    - **par l'utilisateur** : importer la 0.12.3 dans la Play Console (*Tests internes → Créer une version*, AAB
+>      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : vitesse de
+>      l'analyse, place des photos pendant le tri (dire ce qui gêne encore), nombres après une suppression ;
+>    - **reste lent ?** La reconnaissance (modèles sur le processeur) est jugée « pas hyper rapide » : regarder ce que
+>      dit la barre du haut des résultats (carte graphique ou processeur) avant de penser à un moteur natif (§ 5) ;
+>    - **page des résultats** au téléphone : pas encore allégée (tuiles, boutons, réglages) ; à voir avec l'utilisateur ;
 >    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
 >      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre
 >      (bouton « Analyser N photos », compte du dossier, résultats ?), quel dossier, et si la case se décoche bien ;

@@ -123,6 +123,9 @@ export const fr = {
     grid: 'Grille',
     duels: 'Duels',
     close: 'Retour aux groupes',
+    /** Au téléphone : la barre du tri tient sur une ligne. */
+    closeShort: 'Fermer',
+    moreActions: 'Plus d’actions',
     keep: 'Garder',
     remove: 'Supprimer',
     kept: 'Gardée',

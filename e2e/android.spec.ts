@@ -152,6 +152,21 @@ test('analyse, tri, corbeille du téléphone : refusée, acceptée, annulée', a
   await expect(page.getByRole('button', { name: /Supprimer toutes les copies exactes/ })).toBeVisible();
 });
 
+test('après une suppression, retour au départ : les nombres de photos sont à jour', async ({ page }) => {
+  await openPhone(page, 'all');
+  const total = page.getByRole('button', { name: /^Analyser/ });
+  const before = Number((await total.textContent())!.match(/\d+/)![0]);
+  await withoutModels(page);
+  await total.click();
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: /Supprimer toutes les copies exactes/ }).click();
+  await page.getByRole('dialog', { name: 'Avant de supprimer' }).getByRole('button', { name: 'Supprimer 2 photos' }).click();
+  await expect(page.getByTestId('remove-report')).toContainText('2 photos supprimées');
+  // Bouton Retour d'Android : l'écran de départ relit la galerie.
+  await back(page);
+  await expect(page.getByRole('button', { name: `Analyser ${before - 2} photos` })).toBeVisible();
+});
+
 test('photo disparue entre la liste et la lecture : l’analyse continue', async ({ page }) => {
   await openPhone(page, 'all');
   await page.unroute('**/_photo/*');

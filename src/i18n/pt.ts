@@ -121,6 +121,8 @@ export const pt: Dict = {
     grid: 'Grade',
     duels: 'Duelos',
     close: 'Voltar aos grupos',
+    closeShort: 'Fechar',
+    moreActions: 'Mais ações',
     keep: 'Manter',
     remove: 'Apagar',
     kept: 'Mantida',

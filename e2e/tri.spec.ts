@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { openPhotos } from './photos';
 
@@ -20,6 +20,18 @@ async function analyze(page: Page) {
 }
 
 const sorter = (page: Page) => page.getByRole('dialog', { name: 'Trier les doublons' });
+
+/** Au téléphone, les actions rares sont repliées sous « Plus d'actions » : on l'ouvre s'il est fermé. */
+async function openMore(s: Locator) {
+  const closed = s.locator('details.more-actions:not([open]) > summary');
+  if (await closed.count()) await closed.click();
+}
+
+/** Une action rare du tri (« Tout garder », « Pas des doublons »…). */
+async function rare(s: Locator, name: string) {
+  await openMore(s);
+  await s.getByRole('button', { name }).click();
+}
 
 async function openSorter(page: Page, view: 'Grille' | 'Duels') {
   await page.getByRole('button', { name: 'Trier les doublons' }).click();
@@ -54,6 +66,7 @@ test('duels : deux photos vont droit au résumé ; à trois, la gagnante affront
   await s.getByRole('button', { name: 'IMG-20240714-WA0001.jpg' }).click();
   await expect(s.getByTestId('counts')).toHaveText('1 gardée, 2 à supprimer');
   await expect(s.getByRole('button', { name: 'IMG-20240714-WA0001.jpg · Gardée' })).toBeVisible();
+  await openMore(s);
   await expect(s.getByRole('button', { name: 'Refaire les duels' })).toBeVisible();
   await s.getByRole('button', { name: 'Valider ›' }).click();
 
@@ -102,7 +115,7 @@ test('grille : tout garder, passer un groupe, le revoir à la fin', async ({ pag
   const out = s.locator('.grid-photos li.remove img').first();
   await expect(out).toHaveCSS('opacity', '1');
   await expect(out).toHaveCSS('filter', 'none');
-  await s.getByRole('button', { name: 'Tout garder' }).click();
+  await rare(s, 'Tout garder');
   await expect(s.getByTestId('counts')).toHaveText('2 gardées, 0 à supprimer');
   await s.getByRole('button', { name: 'Valider ›' }).click();
   await expect(s.getByText('Groupe 2 sur 2')).toBeVisible();
@@ -131,12 +144,12 @@ test('tout garder met le groupe de côté tout seul : retenu, changé en revenan
   await analyze(page);
   await openSorter(page, 'Grille');
   const s = sorter(page);
-  await s.getByRole('button', { name: 'Tout garder' }).click();
+  await rare(s, 'Tout garder');
   await s.getByRole('button', { name: 'Valider ›' }).click();
   // Retour en arrière : on n'en garde qu'une, le groupe revient dans la liste.
   await s.getByRole('button', { name: 'Précédent' }).click();
   await expect(s.getByTestId('counts')).toHaveText('2 gardées, 0 à supprimer');
-  await s.getByRole('button', { name: 'Garder la suggestion' }).click();
+  await rare(s, 'Garder la suggestion');
   await s.getByRole('button', { name: 'Valider ›' }).click();
   await s.getByRole('button', { name: 'Retour aux groupes' }).click();
   await expect(page.getByTestId('sort-progress')).toHaveText('Triés : 1 groupe sur 2');
@@ -144,9 +157,9 @@ test('tout garder met le groupe de côté tout seul : retenu, changé en revenan
 
   // Les deux groupes tout gardés : plus rien à trier, retenu après une nouvelle analyse.
   await page.getByTestId('group').first().getByRole('button', { name: 'Modifier le tri' }).click();
-  await s.getByRole('button', { name: 'Tout garder' }).click();
+  await rare(s, 'Tout garder');
   await s.getByRole('button', { name: 'Valider ›' }).click();
-  await s.getByRole('button', { name: 'Tout garder' }).click();
+  await rare(s, 'Tout garder');
   await s.getByRole('button', { name: 'Valider ›' }).click();
   await s.getByRole('button', { name: 'Retour aux groupes' }).click();
   await expect(page.getByText('Plus aucun groupe à trier : ils sont tous mis de côté.')).toBeVisible();
@@ -208,7 +221,7 @@ test('effacer mes choix : tout redevient à trier, rien n’est supprimé', asyn
   await sorter(page).getByRole('button', { name: 'Valider ›' }).click();
   // « Pas des doublons » pendant le tri : le groupe est mis de côté, c'était le dernier.
   await expect(sorter(page).getByText('Groupe 2 sur 2')).toBeVisible();
-  await sorter(page).getByRole('button', { name: 'Pas des doublons' }).click();
+  await rare(sorter(page), 'Pas des doublons');
   await expect(sorter(page).getByText('Tous les groupes sont triés.')).toBeVisible();
   await sorter(page).getByRole('button', { name: 'Retour aux groupes' }).click();
   await expect(page.getByTestId('sort-progress')).toHaveText('Triés : 1 groupe sur 1');
@@ -246,10 +259,54 @@ test('toutes les copies exactes en un bouton : récapitulatif sans trier', async
   // Rien n'a été trié ; un groupe trié à la main n'est plus concerné.
   await expect(page.getByTestId('sort-progress')).toHaveText('Triés : 0 groupe sur 2');
   await openSorter(page, 'Grille');
-  await sorter(page).getByRole('button', { name: 'Tout garder' }).click();
+  await rare(sorter(page), 'Tout garder');
   await sorter(page).getByRole('button', { name: 'Valider ›' }).click();
   await sorter(page).getByRole('button', { name: 'Retour aux groupes' }).click();
   await expect(page.getByRole('button', { name: /Supprimer toutes les copies exactes \(1 photo,/ })).toBeVisible();
+});
+
+test('téléphone : les photos d’abord ; PC : tout reste affiché', async ({ page, isMobile }, info) => {
+  await analyze(page);
+  await openSorter(page, 'Duels');
+  const s = sorter(page);
+  await s.getByRole('button', { name: 'Passer' }).click();
+  await expect(s.getByText('Duel 1 sur 2')).toBeVisible();
+  const help = s.getByText('Touche celle que tu préfères.');
+  // L'aide au premier duel, partout.
+  await expect(help).toBeVisible();
+  const height = page.viewportSize()!.height;
+  const photos = s.locator('.duel-photo');
+  const a = (await photos.nth(0).boundingBox())!;
+  const b = (await photos.nth(1).boundingBox())!;
+  await s.getByRole('button', { name: 'plage.jpg' }).click();
+  await expect(s.getByText('Duel 2 sur 2')).toBeVisible();
+  if (isMobile) {
+    // Barre d'une ligne, « Fermer » ; les deux photos prennent l'essentiel de la hauteur ; nom posé sur la photo.
+    expect((await s.locator('.sorter-bar').boundingBox())!.height).toBeLessThan(50);
+    await expect(s.getByText('Fermer', { exact: true })).toBeVisible();
+    await expect(s.getByText('Retour aux groupes', { exact: true })).toBeHidden();
+    expect(a.height + b.height).toBeGreaterThan(height * 0.7);
+    const meta = (await s.locator('.duel-meta').first().boundingBox())!;
+    expect(meta.y).toBeLessThan(a.y + a.height);
+    // Après le premier choix, l'aide laisse la place aux photos.
+    await expect(help).toBeHidden();
+  } else {
+    await expect(help).toBeVisible();
+    await expect(s.getByText('Retour aux groupes', { exact: true })).toBeVisible();
+  }
+  await s.getByRole('button', { name: 'plage.jpg' }).click();
+  // Résumé : au téléphone, les actions rares sont repliées.
+  await expect(s.getByTestId('counts')).toBeVisible();
+  if (isMobile) {
+    await expect(s.getByRole('button', { name: 'Tout garder' })).toBeHidden();
+    await expect(s.locator('details.more-actions > summary')).toHaveText('Plus d’actions');
+    await page.screenshot({ path: join(SHOTS, `resume-${info.project.name}.png`) });
+    await openMore(s);
+    await expect(s.getByRole('button', { name: 'Tout garder' })).toBeVisible();
+  } else {
+    await expect(s.locator('details.more-actions')).toHaveCount(0);
+    await expect(s.getByRole('button', { name: 'Tout garder' })).toBeVisible();
+  }
 });
 
 test.describe('téléphone en paysage', () => {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { KEY_DIR, NAMED_DIR, openPhotos, PHOTOS_DIR } from './photos';
+import { KEY_DIR, MANY_DIR, NAMED_DIR, openPhotos, PHOTOS_DIR } from './photos';
 
 /** Analyse le dossier d'essai (par le champ d'envoi de dossier), photos similaires comprises ou non : les doublons s'ouvrent. */
 async function analyze(page: Page, similar = false) {
@@ -32,6 +32,18 @@ test('Arrêter pendant le chargement du modèle : retour au départ tout de suit
   await expect(page.getByText(/Téléchargement du modèle|Préparation du modèle/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Arrêter' }).click();
   await expect(page.getByText('Retrouve tes photos en double')).toBeVisible({ timeout: 5_000 });
+});
+
+test('80 photos, modèle pas encore prêt : l’analyse va au bout sans l’attendre', async ({ page, context }) => {
+  // Avant la 0.12.3, l'analyse s'arrêtait à 64 photos (file des modèles pleine) tant que le modèle n'était pas prêt.
+  await context.route(/huggingface\.co|hf\.co/, () => undefined);
+  await page.goto('/');
+  await expect(page.getByRole('checkbox', { name: /photos similaires/ })).toBeChecked();
+  await page.getByRole('checkbox', { name: /documents, tickets et mèmes/ }).uncheck();
+  await page.getByTestId('folder-input').setInputFiles(MANY_DIR);
+  await page.getByRole('button', { name: 'Analyser' }).click();
+  await expect(page.getByText(/Téléchargement du modèle|Préparation du modèle/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Arrêter' }).click();
 });
 
 test('trouve les copies exactes et les quasi identiques', async ({ page }) => {

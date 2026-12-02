@@ -120,6 +120,8 @@ export const en: Dict = {
     grid: 'Grid',
     duels: 'Duels',
     close: 'Back to groups',
+    closeShort: 'Close',
+    moreActions: 'More actions',
     keep: 'Keep',
     remove: 'Delete',
     kept: 'Kept',

@@ -119,6 +119,8 @@ export const de: Dict = {
     grid: 'Raster',
     duels: 'Duelle',
     close: 'Zurück zu den Gruppen',
+    closeShort: 'Schließen',
+    moreActions: 'Weitere Aktionen',
     keep: 'Behalten',
     remove: 'Löschen',
     kept: 'Behalten',

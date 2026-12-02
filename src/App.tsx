@@ -84,6 +84,15 @@ export default function App() {
   const setJunkModel = (v: boolean) => (setJunkModelState(v), saveOption(JUNK_KEY, v));
   const setFolders = (list: Folder[]) => (setFoldersState(list), saveFolders(list));
 
+  // Android : retour à l'écran de départ (après un tri, une suppression) : la galerie est relue, pour que les nombres de
+  // photos des dossiers soient à jour (au premier affichage, `useGallery` la lit déjà).
+  const lastScreen = useRef(screen.name);
+  useEffect(() => {
+    const before = lastScreen.current;
+    lastScreen.current = screen.name;
+    if (android && screen.name === 'start' && before !== 'start' && gallery.access && gallery.access !== 'none') void gallery.refresh().catch(() => undefined);
+  }, [screen.name, gallery]);
+
   useEffect(() => {
     // Un dossier choisi avant la fin de la lecture l'emporte.
     readFolders().then(

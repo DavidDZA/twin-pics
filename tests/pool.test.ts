@@ -31,7 +31,26 @@ describe('Limiter', () => {
     await expect(limiter.run(async () => 'ok')).resolves.toBe('ok');
   });
 
-  it('acquire / release : la file d’attente du modèle bloque l’analyse quand elle est pleine', async () => {
+  it('tryAcquire : file pleine, l’analyse n’attend pas (la photo passera au modèle après)', async () => {
+    const queue = new Limiter(2);
+    expect(queue.tryAcquire()).toBe(true);
+    expect(queue.full).toBe(false);
+    expect(queue.tryAcquire()).toBe(true);
+    expect(queue.full).toBe(true);
+    expect(queue.tryAcquire()).toBe(false);
+    queue.release();
+    expect(queue.full).toBe(false);
+    expect(queue.tryAcquire()).toBe(true);
+    // Une attente en cours passe avant une prise sans attente.
+    let waited = false;
+    const waiting = queue.acquire().then(() => (waited = true));
+    queue.release();
+    await waiting;
+    expect(waited).toBe(true);
+    expect(queue.tryAcquire()).toBe(false);
+  });
+
+  it('acquire / release : après l’analyse, la file d’attente du modèle fait attendre quand elle est pleine', async () => {
     const queue = new Limiter(2);
     await queue.acquire();
     await queue.acquire();

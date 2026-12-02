@@ -193,6 +193,8 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
   ferait refuser toute la demande). Refus : on reste devant le récapitulatif. « Annuler » les sort de la corbeille
   (Android redemande).
 - **Bouton Retour** (`back.ts`) : ferme la dernière chose ouverte ; sinon l'appli passe en arrière-plan sans se fermer.
+- **Retour à l'écran de départ** (après un tri, une suppression) : la galerie est relue (`App.tsx`), pour que les
+  nombres de photos des dossiers soient à jour (0.12.3 ; avant, ils restaient ceux d'avant la suppression).
 - **Arrêter** : coupe aussi un modèle en cours de chargement (`loadModel` reçoit le signal) ; avant la 0.12.2, l'arrêt
   attendait la fin du téléchargement et de la préparation, ce qui figeait le téléphone.
 - **Écran allumé** pendant l'analyse. Page fermée par Android faute de mémoire : rouverte (ce qui est analysé est en base).
@@ -204,7 +206,7 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.12.2 → code 1202). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.12.3 → code 1203). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
@@ -235,6 +237,11 @@ MobileCLIP (photos inutiles, `clip.worker.ts`). Ils reçoivent la même petite v
    des modèles). Si un modèle n'est pas prêt à la fin de l'analyse, la progression montre son téléchargement, ou
    « Préparation du modèle » s'il est déjà sur l'appareil (`modelCached` regarde le cache de Transformers.js). Jusqu'à la
    0.4, elle disait « Téléchargement » dans les deux cas : les modèles n'étaient pourtant téléchargés qu'une fois.
+   **L'analyse n'attend jamais les modèles** (0.12.3) : une petite version ne leur est confiée que s'ils sont prêts et
+   que la file (`MODEL_QUEUE`, 64) a de la place (`Limiter.tryAcquire`) ; sinon la photo n'est pas marquée « envoyée »
+   (`sentDino`, `sentClip`) et elle est relue pour eux juste après l'analyse (étape 7). Avant, l'analyse attendait une
+   place : au téléphone (02/12/2026, 90 photos), vite jusqu'à 65, puis environ 30 s par photo, au pas du téléchargement
+   et du modèle sur le processeur.
 4. **Lecture** : la page lit le fichier (`file.arrayBuffer()`), **2 à la fois au plus** (`READS_AT_ONCE` : un disque
    dur ralentit s'il saute d'un fichier à l'autre), et le transfère au worker (sans copie). Au plus « workers + 4 »
    photos en mémoire à la fois.
@@ -387,6 +394,13 @@ supprimer ; les suppressions faites à la fin, en une fois.
   n'apporterait rien de plus, remarque de l'utilisateur le 22/11). « Plein écran » sur chaque photo du duel.
 - **Téléphone en paysage** : les deux photos du duel côte à côte, barres compactes, consigne masquée ; le résumé défile
   et « Valider » reste collé en bas (aussi en portrait).
+- **Téléphone : les photos d'abord** (0.12.3, `phone.css`, `useCompact`, même règle : largeur ≤ 600 px, ou paysage de
+  hauteur ≤ 500 px). Retour de l'utilisateur (02/12/2026) : « on ne voit pas assez les photos, les autres boutons
+  prennent trop de place ». Barre d'une ligne (« Fermer » au lieu de « Retour aux groupes », sans le mot « Affichage ») ;
+  le groupe en une ligne (sans la date) ; l'aide (« Touche celle que tu préfères »…) jusqu'au premier geste de sa sorte
+  pendant cette ouverture de l'appli (`helpSeen.ts`) ; le nom et la taille posés sur la photo (duel, swipe) ;
+  « Suggestion » sans sa raison ; boutons plus fins ; au résumé, les actions rares (garder la suggestion, tout garder,
+  tout supprimer, pas des doublons, refaire les duels) repliées sous **« Plus d'actions ▾ »**. Sur PC, rien ne change.
 - **Retenu** : « Valider » enregistre le choix de chaque photo (`marks`) et passe au groupe suivant **non trié**.
   « Passer » ne retient rien ; en fin de liste, « Revoir les groupes passés ». Un groupe est trié quand toutes ses
   photos le sont (`isSorted`) : si les réglages changent et qu'il gagne une photo, il redevient à trier (ses choix
@@ -536,6 +550,11 @@ durées par `Intl` (`bytes`, `duration`).
   limite de temps, raisons différentes jamais ensemble, photos à laisser de côté, photo décidée seule, garde-fou contre les chaînes,
   regroupement par dHash sans le modèle, tout à jeter par défaut. Images uniformes jamais « similaires »
   (`groups.test.ts`).
+- **0.12.2 et 0.12.3** (Playwright, site) : « Arrêter » pendant un téléchargement du modèle qui ne répond jamais (retour
+  au départ en moins de 5 s) ; **80 photos** (`MANY_DIR`), modèle jamais prêt : l'analyse va au bout (avant : bloquée à 64) ;
+  `pool.test.ts` : `tryAcquire` ; téléphone : barre d'une ligne, photos du duel ≥ 70 % de la hauteur, nom posé sur la
+  photo, aide cachée après le premier choix, « Plus d'actions » replié (sur PC : tout affiché) ; Android (fausse
+  galerie) : nombres de photos à jour après une suppression. Chacun de ces tests échoue sans la correction.
 - **Mis de côté** (`ignored.test.ts`) : par un bouton, ou par le tri (tout gardé, gardé en partie, nouvelle photo, tris
   différents).
 - **Tri** (`choices.test.ts`) : suggestion seule par défaut, en garder plusieurs ou aucune, groupe trié ou non, choix

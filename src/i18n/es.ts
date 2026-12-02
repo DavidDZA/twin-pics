@@ -122,6 +122,8 @@ export const es: Dict = {
     grid: 'Cuadrícula',
     duels: 'Duelos',
     close: 'Volver a los grupos',
+    closeShort: 'Cerrar',
+    moreActions: 'Más acciones',
     keep: 'Conservar',
     remove: 'Borrar',
     kept: 'Conservada',

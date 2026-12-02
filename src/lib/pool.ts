@@ -15,6 +15,18 @@ export class Limiter {
     await new Promise<void>((resolve) => this.waiting.push(resolve));
   }
 
+  /** Prend une place s'il y en a une, sans attendre. */
+  tryAcquire(): boolean {
+    if (this.running >= this.max) return false;
+    this.running++;
+    return true;
+  }
+
+  /** Plus de place libre. */
+  get full(): boolean {
+    return this.running >= this.max;
+  }
+
   release(): void {
     const next = this.waiting.shift();
     if (next) next();

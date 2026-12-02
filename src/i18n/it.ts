@@ -121,6 +121,8 @@ export const it: Dict = {
     grid: 'Griglia',
     duels: 'Duelli',
     close: 'Torna ai gruppi',
+    closeShort: 'Chiudi',
+    moreActions: 'Altre azioni',
     keep: 'Tieni',
     remove: 'Elimina',
     kept: 'Tenuta',

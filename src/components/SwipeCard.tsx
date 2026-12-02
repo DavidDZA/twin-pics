@@ -10,6 +10,7 @@ import type { JunkReason } from '../lib/junk';
 import type { Mark } from '../lib/choices';
 import { PhotoImage } from './PhotoImage';
 import { reasonsText } from './photoText';
+import { helpClass, markSeen } from './helpSeen';
 
 /** Distance (px) au-delà de laquelle le geste décide. */
 const THRESHOLD = 110;
@@ -38,6 +39,7 @@ export function SwipeCard({ photo, reasons, mark, file, thumb, nextFile, nextThu
   const decide = (m: Mark) => {
     if (leaving) return;
     setLeaving(m);
+    markSeen('swipe');
     window.setTimeout(() => onDecide(m), 180);
   };
 
@@ -113,7 +115,7 @@ export function SwipeCard({ photo, reasons, mark, file, thumb, nextFile, nextThu
         </span>
         {mark && <span className={`mark ${mark}`}>{mark === 'keep' ? `✓ ${T.sort.kept}` : `✕ ${T.sort.removed}`}</span>}
       </div>
-      <p className="muted small hint">{T.sort.swipeHelp}</p>
+      <p className={helpClass('swipe')}>{T.sort.swipeHelp}</p>
       <div className="swipe-buttons">
         <button className="swipe-btn remove" onClick={() => decide('remove')}>
           ✕ {T.sort.trash}

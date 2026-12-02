@@ -1,0 +1,253 @@
+/*
+ * Téléphone : les photos d'abord (retour de l'utilisateur, 02/12/2026 : « on ne voit pas assez les photos, les autres
+ * boutons prennent trop de place »). Même règle que `useCompact` (portrait étroit, ou paysage peu haut). Chargé en
+ * dernier : l'emporte sur sort.css, junk.css et theme.css.
+ */
+
+.sorter .close .short {
+  display: none;
+}
+
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  /* Barre du tri : une seule ligne (« Fermer » au lieu de « Retour aux groupes », sans le mot « Affichage »). */
+  .sorter-bar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .sorter-bar .where {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.95rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .view-switch {
+    order: 0;
+    gap: 4px;
+  }
+
+  .view-switch .view-label {
+    display: none;
+  }
+
+  .sorter-bar .toggle,
+  .sorter-bar .secondary {
+    padding: 4px 10px;
+    font-size: 0.85rem;
+  }
+
+  .sorter .close .long {
+    display: none;
+  }
+
+  .sorter .close .short {
+    display: inline;
+  }
+
+  .sorter-body {
+    padding: 4px 8px 8px;
+  }
+
+  /* Le groupe en une ligne : genre, nombre de photos, duel (la date est dans « Plein écran » et la liste). */
+  .sorter-head {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+
+  .sorter-head .date {
+    display: none;
+  }
+
+  /* L'aide : seulement au premier groupe, au premier duel, à la première photo du swipe. */
+  .hint {
+    margin: 2px 0 4px;
+  }
+
+  .hint.later {
+    display: none;
+  }
+
+  /* « Suggestion » sans sa raison, « Plein écran » plus petit. */
+  .badge .why {
+    display: none;
+  }
+
+  .photo-wrap .badge {
+    max-width: calc(100% - 120px);
+    font-size: 0.72rem;
+  }
+
+  .full-btn {
+    right: 6px;
+    bottom: 6px;
+    padding: 3px 9px;
+    font-size: 0.75rem;
+  }
+
+  /* Duels : le nom et la taille posés sur la photo, en haut. */
+  .duel-photos {
+    gap: 6px;
+  }
+
+  .duel-photos li {
+    position: relative;
+  }
+
+  .duel-photo {
+    min-height: 0;
+  }
+
+  .duel-meta {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 1;
+    max-width: calc(100% - 12px);
+    flex-wrap: nowrap;
+    gap: 0 8px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    color: #fff;
+    background: rgba(15, 17, 26, 0.6);
+    pointer-events: none;
+  }
+
+  .duel-meta .muted {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  /* En portrait, le « VS » est au milieu, en haut de la seconde photo : son nom s'arrête avant. */
+  @media (orientation: portrait) {
+    .duel-photos li:last-child .duel-meta {
+      max-width: calc(50% - 34px);
+    }
+  }
+
+  /* Boutons du bas : plus fins. */
+  .sorter-actions {
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  .sorter-actions button {
+    padding: 5px 12px;
+    font-size: 0.85rem;
+  }
+
+  /* Grille : une ligne sous chaque photo, sans le dossier ; « Plein écran » petit, sous la photo. */
+  .grid-photos {
+    gap: 8px;
+  }
+
+  .grid-meta {
+    flex-wrap: nowrap;
+    font-size: 0.72rem;
+  }
+
+  .grid-meta .folder {
+    display: none;
+  }
+
+  .sorter-body.grid .full-btn {
+    align-self: flex-end;
+    margin-top: 4px;
+    padding: 2px 8px;
+    font-size: 0.72rem;
+  }
+
+  .pick .state {
+    font-size: 0.72rem;
+    padding: 1px 6px;
+  }
+
+  .sorter-body.grid .photo-wrap .badge {
+    max-width: calc(100% - 12px);
+  }
+
+  /* Les actions rares (garder tout, supprimer tout, pas des doublons…) : repliées sous « Plus d'actions ▾ ». */
+  .more-actions {
+    width: 100%;
+  }
+
+  .more-actions summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    list-style: none;
+    cursor: pointer;
+    padding: 5px 12px;
+    font-size: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+
+  .more-actions summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .more-actions summary::after {
+    content: '▾';
+  }
+
+  .more-actions[open] summary::after {
+    content: '▴';
+  }
+
+  .more-actions .quick {
+    margin-top: 6px;
+  }
+
+  /* Swipe : nom, raisons et taille posés sur la photo ; boutons moins hauts. */
+  .swipe {
+    position: relative;
+    gap: 6px;
+  }
+
+  .swipe-card {
+    min-height: 0;
+    border-radius: 16px;
+  }
+
+  .swipe-info {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - 24px);
+    gap: 0 8px;
+    padding: 3px 10px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    color: #fff;
+    background: rgba(15, 17, 26, 0.6);
+    pointer-events: none;
+  }
+
+  .swipe-info .muted {
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .swipe-info .reasons-line {
+    color: #e2d4ff;
+  }
+
+  .stamp {
+    top: 48px;
+  }
+
+  .swipe-btn {
+    padding: 9px 14px;
+    font-size: 0.95rem;
+  }
+}
