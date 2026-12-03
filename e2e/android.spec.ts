@@ -19,6 +19,8 @@ interface Fake {
   refuse: boolean;
   calls: string[];
   photos: { id: number; path: string; size: number; lastModified: number }[];
+  /** Progression envoyée à la notification de l'analyse en arrière-plan. */
+  notified?: { text: string; done: number; total: number }[];
 }
 
 /** Toutes les photos du dossier d'essai, rangées comme sur un téléphone. */
@@ -33,7 +35,8 @@ function gallery() {
  * Faux moteur natif des modèles (0.13) : `ok` rend un vecteur tiré des couleurs du carré reçu (4 × 4 cases : deux copies
  * d'une photo ont le même) ; `fail` refuse le chargement (l'appli doit reprendre les modèles de la page).
  */
-type FakeModels = 'ok' | 'fail';
+/** `chip` : le téléphone a choisi sa puce d'IA (NNAPI) et DINOv2 `fp32` (0.13.2). */
+type FakeModels = 'ok' | 'fail' | 'chip' | 'hang';
 
 async function openPhone(page: Page, access: Fake['access'], answer: Fake['answer'] = 'all', models?: FakeModels) {
   const files = gallery();
@@ -55,15 +58,21 @@ async function openPhone(page: Page, access: Fake['access'], answer: Fake['answe
           if (!fake.refuse) for (const id of ids) if (trashed) gone.add(id); else gone.delete(id);
           return { cancelled: fake.refuse, missing: [] };
         },
-        keepAwake: (on) => void fake.calls.push(`écran ${on}`),
+        background: {
+          start: (texts) => void fake.calls.push(`fond ${texts.title}`),
+          progress: (text, done, total) => void (fake.notified ??= []).push({ text, done, total }),
+          stop: (done) => void fake.calls.push(`fond fin ${done ? `${done.title} – ${done.text}` : 'arrêtée'}`),
+        },
         openSettings: () => void fake.calls.push('réglages'),
         models: models
           ? {
               load: async (kind, onBytes) => {
                 fake.calls.push(`modèle ${kind}`);
                 if (models === 'fail') throw new Error('pas de moteur');
+                if (models === 'hang') return new Promise(() => undefined);
                 onBytes(5_000_000, 24_000_000, false);
                 onBytes(24_000_000, 24_000_000, false);
+                if (models === 'chip') return { threads: 4, dtype: kind === 'dino' ? 'fp32' : 'fp32', engine: 'nnapi', report: `fp32/nnapi 50 ms → fp32/nnapi` };
                 return { threads: 4 };
               },
               embed: async (kind, data, side) => {
@@ -166,7 +175,16 @@ test('analyse, tri, corbeille du téléphone : refusée, acceptée, annulée', a
   await withoutModels(page);
   await page.getByRole('button', { name: /^Analyser/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 30_000 });
-  expect((await calls(page)).filter((c) => c.startsWith('écran'))).toEqual(['écran true', 'écran false']);
+  // Analyse en arrière-plan (0.13.2) : service démarré puis arrêté, « Analyse terminée » avec le nombre de photos.
+  const n = (await page.getByTestId('analyzed').innerText()).match(/\d+/)![0];
+  expect((await calls(page)).filter((c) => c.startsWith('fond'))).toEqual([
+    'fond Twin Pics analyse tes photos',
+    `fond fin Analyse terminée – ${n} photos analysées. Ouvre Twin Pics pour trier.`,
+  ]);
+  // Progression de la notification : une par étape au moins, jamais une rafale (pas plus d'une toutes les 2 s par étape).
+  const notified = (await page.evaluate(() => (window as unknown as { fakePhone: Fake }).fakePhone.notified)) ?? [];
+  expect(notified.some((x) => /^Analyse des photos : \d+ \/ \d+$/.test(x.text) && x.total > 0)).toBe(true);
+  expect(notified.length).toBeLessThan(15);
   await expect(page.getByText('1 photo HEIC (iPhone)')).toBeVisible();
   await noScroll(page);
 
@@ -291,4 +309,37 @@ test('moteur natif en panne : l’appli reprend les modèles de la page', async 
   expect(await calls(page)).toContain('modèle dino');
   expect(web.length).toBeGreaterThan(0);
   await expect(page.getByText('Le modèle n’a pas pu être téléchargé : pas de photos similaires cette fois.')).toBeVisible();
+});
+
+test('moteur natif : le téléphone a choisi sa puce d’IA et DINOv2 fp32 (0.13.2)', async ({ page }) => {
+  await openPhone(page, 'all', 'all', 'chip');
+  await page.route('https://huggingface.co/**', (route) => route.abort());
+  await page.getByRole('button', { name: /^Analyser/ }).click();
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Photos similaires calculées par la puce d’IA du téléphone.')).toBeVisible();
+  await expect(page.getByText('Photos inutiles reconnues par la puce d’IA du téléphone.')).toBeVisible();
+  // Ce que le téléphone a essayé : gardé pour le dépannage.
+  expect(await page.evaluate(() => localStorage.getItem('native-tuning-dino'))).toBe('fp32/nnapi 50 ms → fp32/nnapi');
+  // Vecteurs nommés d'après la version choisie (fp32), jamais mélangés avec ceux du q8.
+  const ids = await page.evaluate(async () => {
+    const open = indexedDB.open('twin-pics');
+    const db = await new Promise<IDBDatabase>((r) => (open.onsuccess = () => r(open.result)));
+    const rows = await new Promise<{ embModel?: string }[]>((r) => {
+      const req = db.transaction('photos').objectStore('photos').getAll();
+      req.onsuccess = () => r(req.result);
+    });
+    return [...new Set(rows.map((x) => x.embModel).filter(Boolean))];
+  });
+  expect(ids).toEqual([expect.stringMatching(/fp32-natif$/)]);
+});
+
+test('analyse arrêtée : le service d’arrière-plan s’arrête, pas de « Analyse terminée »', async ({ page }) => {
+  await openPhone(page, 'all', 'all', 'hang');
+  await page.getByRole('button', { name: /^Analyser/ }).click();
+  // Les modèles ne se préparent jamais : l'analyse attend, avec la note sur l'écran éteint.
+  await expect(page.getByText('Tu peux éteindre l’écran ou changer d’appli')).toBeVisible();
+  await expect(page.getByText(/Préparation du modèle|Reconnaissance/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(page.getByRole('button', { name: /^Analyser/ })).toBeVisible();
+  expect((await calls(page)).filter((c) => c.startsWith('fond'))).toEqual(['fond Twin Pics analyse tes photos', 'fond fin arrêtée']);
 });

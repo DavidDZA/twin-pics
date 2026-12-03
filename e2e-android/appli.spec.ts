@@ -202,13 +202,20 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
 
 test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la page pour comparer', async () => {
   test.skip(!process.env.E2E_MODELE, 'télécharge les modèles : E2E_MODELE=1');
-  test.setTimeout(900_000);
+  test.setTimeout(1_200_000);
   for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION']) shell(`pm grant ${PKG} android.permission.${p}`);
   const page = await open();
   await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'true' });
   await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
-  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 360_000 });
+  // Première fois : téléchargement, puis le téléphone essaie chaque façon de calculer (0.13.2, ModelsPlugin.tune).
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 600_000 });
   console.log(`::notice title=Modèles::${await page.locator('.scan-info').innerText()}`);
+  for (const kind of ['dino', 'clip']) {
+    const tuning = await page.evaluate((k) => localStorage.getItem(`native-tuning-${k}`), kind);
+    console.log(`::notice title=Essais ${kind}::${tuning}`);
+    // Chaque façon a été essayée, une a été choisie.
+    expect(tuning).toMatch(/\/cpu \d+ ms.*\/xnnpack.*\/nnapi.*→ \w+\/(cpu|xnnpack|nnapi)$/);
+  }
   // Le moteur natif, pas la page : sinon « par le processeur » (un cœur par modèle).
   await expect(page.getByText(/Photos similaires calculées par le téléphone, sur \d+ cœurs?\./)).toBeVisible();
   await expect(page.getByText(/Photos inutiles reconnues par le téléphone, sur \d+ cœurs?\./)).toBeVisible();
@@ -236,4 +243,69 @@ test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la 
   await expect(page.getByText(/Photos similaires calculées par le processeur/)).toBeVisible();
   console.log(`::notice title=Page (comparaison)::${await page.locator('.scan-info').innerText()}`);
   console.log(`::notice title=Rafale::moteur natif : ${nativeBurst} ; page : ${await burst()}`);
+});
+
+/** Notifications de l'appli : la progression de l'analyse (`android.progress`), « Analyse terminée ». */
+function notifications(): { progress?: number; max?: number; done: boolean; service: boolean } {
+  const records = shell('dumpsys notification --noredact').split(/NotificationRecord\(/).filter((r) => r.includes(`pkg=${PKG}`));
+  const service = records.find((r) => /android\.progressMax=Integer \(\d+\)/.test(r) || /id=1 /.test(r));
+  const num = (re: RegExp) => (service && re.exec(service) ? Number(re.exec(service)![1]) : undefined);
+  return {
+    progress: num(/android\.progress=Integer \((\d+)\)/),
+    max: num(/android\.progressMax=Integer \((\d+)\)/),
+    done: records.some((r) => r.includes('Analyse terminée')),
+    service: /isForeground=true/.test(shell(`dumpsys activity services ${PKG}/.AnalysisService`)),
+  };
+}
+
+test('analyse en arrière-plan : écran éteint, appli quittée, elle continue (0.13.2)', async () => {
+  test.setTimeout(600_000);
+  const COPIES = 1500;
+  for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION', 'POST_NOTIFICATIONS']) shell(`pm grant ${PKG} android.permission.${p}`);
+  // Beaucoup de photos (copies d'une petite photo) : une analyse assez longue pour quitter l'appli en cours de route.
+  shell(`mkdir -p /sdcard/DCIM/Fond && i=0; while [ $i -lt ${COPIES} ]; do cp /sdcard/DCIM/Vacances/plage.jpg /sdcard/DCIM/Fond/p$i.jpg; i=$((i+1)); done`);
+  shell('content call --uri content://media --method scan_volume --arg external_primary');
+  try {
+    for (let i = 0; i < 120 && galleryCount() < COPIES; i++) await sleep(1000);
+    const page = await open();
+    await inFrench(page, { 'opt-similar': 'false', 'opt-junk-model': 'false' });
+    await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
+    await expect(page.getByText('Tu peux éteindre l’écran ou changer d’appli')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Analyse des photos…' })).toBeVisible({ timeout: 60_000 });
+    // Service au premier plan et sa notification, avec la progression.
+    await expect.poll(() => notifications().service, { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => notifications().progress ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+    const before = notifications();
+    // L'utilisateur quitte l'appli et éteint l'écran ; le téléphone, débranché, passe en veille profonde (Doze).
+    shell('input keyevent KEYCODE_HOME');
+    shell('input keyevent KEYCODE_SLEEP');
+    try {
+      shell('dumpsys battery unplug');
+      shell('dumpsys deviceidle force-idle');
+    } catch {
+      // Veille profonde refusée : l'essai reste valable écran éteint.
+    }
+    await sleep(30_000);
+    const after = notifications();
+    console.log(
+      `::notice title=Arrière-plan::avant : ${before.progress} / ${before.max} ; 30 s plus tard, écran éteint et appli quittée : ${after.done ? 'analyse terminée' : `${after.progress} / ${after.max}`}`,
+    );
+    expect(after.done || (after.progress ?? 0) > (before.progress ?? 0)).toBe(true);
+    // Retour dans l'appli : les résultats, plus de service ni de notification.
+    try {
+      shell('dumpsys deviceidle unforce');
+      shell('dumpsys battery reset');
+    } catch {
+      // Rien à défaire.
+    }
+    shell('input keyevent KEYCODE_WAKEUP');
+    shell('wm dismiss-keyguard');
+    shell(`am start -n ${PKG}/.MainActivity`);
+    await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 300_000 });
+    await expect.poll(() => notifications().service, { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => notifications().done, { timeout: 15_000 }).toBe(false);
+  } finally {
+    shell('rm -rf /sdcard/DCIM/Fond');
+    shell('content call --uri content://media --method scan_volume --arg external_primary');
+  }
 });

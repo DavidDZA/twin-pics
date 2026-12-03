@@ -1,3 +1,5 @@
+import type { BackgroundApi } from '../lib/background';
+
 /**
  * Ce que l'appli PC (Electron) donne à l'interface : `window.twinPics`, défini par `electron/preload.ts`. Les chemins
  * sont complets, avec des « / » (`F:/Photos/Vacances/plage.jpg`) ; le processus principal les remet à la mode
@@ -100,8 +102,8 @@ export interface AndroidApi {
   list(): Promise<GalleryPhoto[]>;
   /** Corbeille du téléphone (`trashed`) ou retour à leur place ; Android demande confirmation. */
   trash(ids: number[], trashed: boolean): Promise<{ cancelled: boolean; missing: number[] }>;
-  /** Garde l'écran allumé. */
-  keepAwake(on: boolean): void;
+  /** Analyse en arrière-plan (service au premier plan et sa notification, 0.13.2 ; avant : écran gardé allumé). */
+  background: BackgroundApi;
   openSettings(): void;
   /** Moteur natif des modèles (`ModelsPlugin.java`, 0.13) ; absent : modèles dans la page. */
   models?: NativeModels;
@@ -112,11 +114,15 @@ export type NativeKind = 'dino' | 'clip';
 
 /**
  * Les modèles calculés par le téléphone, hors de la WebView (plusieurs cœurs). `load` télécharge le modèle la première
- * fois et le prépare ; `embed` reçoit le carré RVB de la photo (`side` px de côté, en base64) et rend son vecteur ;
+ * fois et le prépare (la première fois, le téléphone essaie plusieurs façons de calculer et garde la plus rapide :
+ * `dtype` et `engine` disent laquelle, `report` ce qu'il a mesuré) ; `embed` reçoit le carré RVB de la photo (`side` px de côté, en base64) et rend son vecteur ;
  * `release` libère le modèle (et coupe son téléchargement).
  */
 export interface NativeModels {
-  load(kind: NativeKind, onBytes: (loaded: number, total: number, cached: boolean) => void): Promise<{ threads: number }>;
+  load(
+    kind: NativeKind,
+    onBytes: (loaded: number, total: number, cached: boolean) => void,
+  ): Promise<{ threads: number; dtype?: string; engine?: string; report?: string }>;
   embed(kind: NativeKind, data: string, side: number): Promise<{ vector: number[]; ms: number }>;
   release(kind: NativeKind): Promise<void>;
 }

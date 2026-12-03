@@ -11,6 +11,16 @@
     <!-- Lire le fichier entier : sans elle, Android efface le lieu, et deux fichiers différents paraîtraient identiques. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+    <!--
+        Analyse en arrière-plan (0.13.2, AnalysisService) : service au premier plan (« traitement de médias » depuis
+        Android 15, « synchronisation de données » avant), processeur éveillé écran éteint, notification de progression.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Pas de sauvegarde chez Google : la base contient des miniatures des photos. -->
     <application
         android:allowBackup="false"
@@ -32,5 +42,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".AnalysisService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|mediaProcessing" />
     </application>
 </manifest>

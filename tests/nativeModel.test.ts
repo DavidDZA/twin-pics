@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadNative, NATIVE_IDS, NATIVE_SIDE, nativeWorker, squareRgb, toBase64 } from '../src/lib/nativeModel';
+import { loadNative, NATIVE_IDS, NATIVE_SIDE, nativeId, nativeWorker, squareRgb, toBase64 } from '../src/lib/nativeModel';
 import type { EmbedMessage } from '../src/lib/messages';
 import type { NativeKind, NativeModels } from '../src/platform/bridge';
 import { embedId } from '../src/lib/model';
@@ -19,7 +19,7 @@ function ramp(width: number, height: number) {
 }
 
 /** Un faux téléphone qui note ce qu'on lui demande. */
-function fakePhone(opts: { fail?: boolean; failEmbed?: boolean } = {}) {
+function fakePhone(opts: { fail?: boolean; failEmbed?: boolean; tuned?: { dtype: string; engine: string; report: string } } = {}) {
   const calls: string[] = [];
   let finishLoad: () => void = () => undefined;
   const api: NativeModels = {
@@ -27,7 +27,7 @@ function fakePhone(opts: { fail?: boolean; failEmbed?: boolean } = {}) {
       calls.push(`load ${kind}`);
       onBytes(10, 100, false);
       return new Promise((resolve, reject) => {
-        finishLoad = () => (opts.fail ? reject(new Error('pas de réseau')) : resolve({ threads: 4 }));
+        finishLoad = () => (opts.fail ? reject(new Error('pas de réseau')) : resolve({ threads: 4, ...opts.tuned }));
       });
     },
     embed: async (kind, data, side) => {
@@ -122,6 +122,29 @@ describe('loadNative', () => {
     expect(NATIVE_IDS.clip).not.toBe(clipId('fp32'));
   });
 
+  it('version et façon choisies par le téléphone (0.13.2) : vecteurs nommés d’après la version, essais gardés', async () => {
+    const store = new Map<string, string>();
+    Object.assign(globalThis, { localStorage: { setItem: (k: string, v: string) => store.set(k, v), getItem: (k: string) => store.get(k) ?? null } });
+    try {
+      const phone = fakePhone({ tuned: { dtype: 'fp32', engine: 'nnapi', report: 'q8/cpu 600 ms ; fp32/nnapi 150 ms → fp32/nnapi' } });
+      const p = loadNative(phone.api, 'dino', () => undefined, new AbortController().signal);
+      phone.finish();
+      const m = await p;
+      expect(m).toMatchObject({ id: nativeId('dino', 'fp32'), engine: 'nnapi' });
+      expect(store.get('native-tuning-dino')).toBe('q8/cpu 600 ms ; fp32/nnapi 150 ms → fp32/nnapi');
+    } finally {
+      Reflect.deleteProperty(globalThis, 'localStorage');
+    }
+  });
+
+  it('nativeId : un nom par version, jamais celui de la page', () => {
+    expect(nativeId('dino', undefined)).toBe(NATIVE_IDS.dino);
+    expect(nativeId('dino', 'q8')).toBe(NATIVE_IDS.dino);
+    expect(nativeId('clip', 'fp32')).toBe(NATIVE_IDS.clip);
+    expect(nativeId('dino', 'fp32')).not.toBe(NATIVE_IDS.dino);
+    expect(nativeId('dino', 'fp32')).not.toBe(embedId('fp32'));
+  });
+
   it('« Arrêter » pendant le téléchargement : coupé sur le téléphone, AbortError', async () => {
     const phone = fakePhone();
     const stop = new AbortController();
@@ -130,6 +153,16 @@ describe('loadNative', () => {
     phone.finish();
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
     expect(phone.calls).toEqual(['load clip', 'release clip']);
+  });
+
+  it('« Arrêter » pendant que le téléphone prépare le modèle : réponse immédiate, sans attendre la fin (0.13.2)', async () => {
+    const phone = fakePhone();
+    const stop = new AbortController();
+    const p = loadNative(phone.api, 'dino', () => undefined, stop.signal);
+    stop.abort();
+    // `phone.finish()` jamais appelé : le téléphone n'a pas fini, l'analyse s'arrête quand même.
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    expect(phone.calls).toEqual(['load dino', 'release dino']);
   });
 
   it('échec (pas de réseau…) : l’erreur remonte, l’analyse prend alors les modèles de la page', async () => {

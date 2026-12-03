@@ -375,9 +375,9 @@ export function Results({ result, onRescan, onFolders, names, roots }: Props) {
         <strong data-testid="analyzed">{T.home.analyzed(num(photos.length - gone.size))}</strong> {T.results.elapsed(duration(result.seconds), result.analyzed)}
         {names.length > 1 && <>{T.results.inFolders(names.join(', '))} </>}
         {skipped > 0 && <> {T.results.skipped(result.unreadable, result.unsupported, result.videos)}</>}
-        {result.device && <> {result.device === 'native' ? T.results.deviceNative(result.nativeThreads) : T.results.device(result.device === 'webgpu')}</>}
+        {result.device && <> {result.device === 'native' ? (result.similarChip ? T.results.deviceChip : T.results.deviceNative(result.nativeThreads)) : T.results.device(result.device === 'webgpu')}</>}
         {result.similarMs !== undefined && <span data-testid="similar-speed"> {T.results.perPhoto(shortTime(result.similarMs))}</span>}
-        {result.clipDevice && <> {result.clipDevice === 'native' ? T.results.clipDeviceNative(result.nativeThreads) : T.results.clipDevice(result.clipDevice === 'webgpu')}</>}
+        {result.clipDevice && <> {result.clipDevice === 'native' ? (result.clipChip ? T.results.clipDeviceChip : T.results.clipDeviceNative(result.nativeThreads)) : T.results.clipDevice(result.clipDevice === 'webgpu')}</>}
         {result.clipMs !== undefined && <span data-testid="clip-speed"> {T.results.perPhoto(shortTime(result.clipMs))}</span>}
       </p>
       {result.modelError && (

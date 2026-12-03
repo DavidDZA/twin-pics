@@ -24,6 +24,19 @@ export const NATIVE_SIDE = 256;
 export const NATIVE_IDS: Record<NativeKind, string> = { dino: embedId('q8-natif'), clip: clipId('fp32-natif') };
 
 /**
+ * Nom des vecteurs d'une version précise (0.13.2 : le téléphone peut choisir DINOv2 `fp32`, `Models.variants`). La façon
+ * de calculer (processeur, XNNPACK, puce d'IA) ne change pas le nom : le téléphone ne la garde que si elle donne le même
+ * vecteur que le processeur seul.
+ */
+export function nativeId(kind: NativeKind, dtype: string | undefined): string {
+  if (!dtype) return NATIVE_IDS[kind];
+  return kind === 'dino' ? embedId(`${dtype}-natif`) : clipId(`${dtype}-natif`);
+}
+
+/** Ce que le téléphone a essayé (`ModelsPlugin.tune`), gardé pour les tests du téléphone simulé et le dépannage. */
+export const TUNING_KEY = 'native-tuning';
+
+/**
  * Le carré central `side` × `side` de la photo, en RVB (3 octets par pixel), après avoir ramené son petit côté à `side`
  * (comme le `shortest_edge` de Transformers.js). L'analyse fournit déjà un petit côté de 256 px : simple recadrage ;
  * une photo plus petite est agrandie (bilinéaire).
@@ -108,6 +121,8 @@ export interface NativeModel {
   id: string;
   device: 'native';
   threads: number;
+  /** Façon de calculer choisie par le téléphone : `cpu`, `xnnpack`, `nnapi` (puce d'IA ou graphique). */
+  engine?: string;
 }
 
 /** Prépare un modèle sur le téléphone (téléchargé la première fois). « Arrêter » coupe le téléchargement. */
@@ -119,12 +134,30 @@ export async function loadNative(
 ): Promise<NativeModel> {
   const stopped = () => new DOMException('Analyse arrêtée', 'AbortError');
   if (signal.aborted) throw stopped();
-  const onAbort = () => void api.release(kind).catch(() => undefined);
+  // « Arrêter » répond tout de suite : le téléphone, lui, finit l'étape en cours (création d'une session, un essai)
+  // avant de s'arrêter, ce qui peut prendre plusieurs secondes (avant la 0.13.2, l'écran attendait).
+  let onAbort = () => undefined as void;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => {
+      void api.release(kind).catch(() => undefined);
+      reject(stopped());
+    };
+  });
   signal.addEventListener('abort', onAbort, { once: true });
+  const loading = api.load(kind, onBytes);
+  // Chargement fini après « Arrêter » : le modèle est libéré par `release` ; rien à attendre ici.
+  loading.catch(() => undefined);
   try {
-    const { threads } = await api.load(kind, onBytes);
+    const { threads, dtype, engine, report } = await Promise.race([loading, aborted]);
     if (signal.aborted) throw stopped();
-    return { pool: new WorkerPool<EmbedRequest, EmbedMessage>([nativeWorker(api, kind)]), id: NATIVE_IDS[kind], device: 'native', threads };
+    if (report) {
+      try {
+        localStorage.setItem(`${TUNING_KEY}-${kind}`, report);
+      } catch {
+        // Pas de stockage : tant pis, ce n'est que pour information.
+      }
+    }
+    return { pool: new WorkerPool<EmbedRequest, EmbedMessage>([nativeWorker(api, kind)]), id: nativeId(kind, dtype), device: 'native', threads, engine };
   } catch (err) {
     if (signal.aborted) throw stopped();
     throw err;

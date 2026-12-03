@@ -1,6 +1,11 @@
 package io.github.daviddza.twinpics;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
@@ -8,6 +13,8 @@ import android.view.WindowManager;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -133,14 +140,62 @@ public class GalleryPlugin extends Plugin {
     }
 
     /** Écran allumé pendant l'analyse : éteint, Android mettrait la page en pause. */
+    /** L'appli est à l'écran (sinon, « Analyse terminée » s'affiche en notification). */
+    private boolean resumed = true;
+    /** La notification a déjà été demandée (Android 13 et plus) : une fois suffit. */
+    private static final String ASKED_NOTIFICATIONS = "notifications-asked";
+
+    @Override
+    protected void handleOnResume() {
+        resumed = true;
+        AnalysisService.clearFinished(getContext());
+    }
+
+    @Override
+    protected void handleOnPause() {
+        resumed = false;
+    }
+
+    /**
+     * Début d'une analyse (0.13.2) : service au premier plan et sa notification (`AnalysisService`) ; l'analyse continue
+     * écran éteint ou dans une autre appli. Android 13 et plus : la permission des notifications est demandée une fois
+     * (refusée : le service marche quand même, sa notification est seulement cachée). Service refusé par Android :
+     * l'écran reste allumé, comme avant la 0.13.2.
+     */
     @PluginMethod
-    public void keepAwake(PluginCall call) {
-        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
-        getActivity().runOnUiThread(() -> {
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            call.resolve();
-        });
+    public void backgroundStart(PluginCall call) {
+        Activity activity = getActivity();
+        if (Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            SharedPreferences prefs = getContext().getSharedPreferences("gallery", Context.MODE_PRIVATE);
+            if (!prefs.getBoolean(ASKED_NOTIFICATIONS, false)) {
+                prefs.edit().putBoolean(ASKED_NOTIFICATIONS, true).apply();
+                ActivityCompat.requestPermissions(activity, new String[] { Manifest.permission.POST_NOTIFICATIONS }, 7);
+            }
+        }
+        try {
+            AnalysisService.start(getContext(), call.getString("channel", ""), call.getString("title", ""), call.getString("text", ""));
+        } catch (RuntimeException e) {
+            activity.runOnUiThread(() -> activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void backgroundProgress(PluginCall call) {
+        AnalysisService.progress(getContext(), call.getString("text", ""), call.getInt("done", 0), call.getInt("total", 0));
+        call.resolve();
+    }
+
+    /** Fin de l'analyse : service arrêté ; « Analyse terminée » (`title`, `text`) si l'appli n'est pas à l'écran. */
+    @PluginMethod
+    public void backgroundStop(PluginCall call) {
+        AnalysisService.stop();
+        Activity activity = getActivity();
+        activity.runOnUiThread(() -> activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+        String title = call.getString("title");
+        if (title != null && !resumed) AnalysisService.finished(getContext(), title, call.getString("text", ""));
+        call.resolve();
     }
 
     /** Les réglages d'Android pour l'appli (autorisation refusée : Android ne la redemande plus). */

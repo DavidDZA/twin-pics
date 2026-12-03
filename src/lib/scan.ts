@@ -74,6 +74,9 @@ export interface ScanResult {
   clipMs?: number;
   /** Moteur natif : nombre de cœurs qui calculent (les mêmes pour les deux modèles, 0.13.1). */
   nativeThreads?: number;
+  /** Moteur natif : chaque modèle calculé par la puce d'IA ou graphique du téléphone (NNAPI, 0.13.2). */
+  similarChip?: boolean;
+  clipChip?: boolean;
   seconds: number;
 }
 
@@ -164,6 +167,8 @@ interface Model {
   device: ModelDevice;
   /** Moteur natif : fils de calcul (partagés par les deux modèles). */
   threads?: number;
+  /** Moteur natif : `cpu`, `xnnpack` ou `nnapi` (puce d'IA ou graphique). */
+  engine?: string;
 }
 
 /**
@@ -477,6 +482,8 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     similarMs: dino?.count ? dino.ms / dino.count : undefined,
     clipMs: clip?.count ? clip.ms / clip.count : undefined,
     nativeThreads: dino?.model?.threads ?? clip?.model?.threads,
+    similarChip: dino?.model?.engine === 'nnapi',
+    clipChip: clip?.model?.engine === 'nnapi',
     seconds: (performance.now() - start) / 1000,
   };
 }

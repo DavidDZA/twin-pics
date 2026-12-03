@@ -1,11 +1,16 @@
 package io.github.daviddza.twinpics;
 
+import ai.onnxruntime.NodeInfo;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OnnxValue;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtLoggingLevel;
 import ai.onnxruntime.OrtSession;
+import ai.onnxruntime.TensorInfo;
+import ai.onnxruntime.providers.NNAPIFlags;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -15,7 +20,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -26,36 +36,60 @@ import org.json.JSONException;
 
 /**
  * Le moteur natif des modèles (0.13) : ONNX Runtime pour Android, hors de la WebView, qui ne calcule que sur un cœur par
- * modèle (pas d'isolation cross-origin ; docs/ARCHITECTURE.md § 3.6). Ici, plusieurs cœurs par modèle (`Models.threads`).
+ * modèle (pas d'isolation cross-origin ; docs/ARCHITECTURE.md § 3.6). Ici, plusieurs cœurs (`Models.threads`).
  *
  * Pour l'interface (`src/lib/nativeModel.ts`) : `load` télécharge le modèle la première fois (événements `progress`) et le
  * prépare ; `embed` calcule le vecteur d'une photo (carré RVB de 256 px, en base64) ; `release` libère un modèle et
  * coupe son téléchargement. Chaque modèle a sa file : une photo à la fois, calculée sur plusieurs cœurs.
+ *
+ * 0.13.2 : la première fois, le téléphone essaie plusieurs façons de calculer chaque modèle (`tune`) et garde la plus
+ * rapide qui donne le même vecteur que le processeur seul.
  */
 @CapacitorPlugin(name = "Models")
 public class ModelsPlugin extends Plugin {
 
+    /** Change quand les façons essayées changent : le téléphone refait alors ses essais. */
+    private static final String TUNING = "tuning-1-";
+
     private static final class Engine {
         final Models.Spec spec;
+        final String engine;
         final OrtSession session;
         final String input;
         final int threads;
         final ExecutorService queue = Executors.newSingleThreadExecutor();
 
-        Engine(Models.Spec spec, File file) throws OrtException {
+        Engine(Models.Spec spec, File file, String engine, Map<String, Long> dims) throws OrtException {
             this.spec = spec;
+            this.engine = engine;
             this.threads = environment();
             OrtSession.SessionOptions options = new OrtSession.SessionOptions();
             // Les fils de calcul communs aux deux modèles (`environment`).
             options.disablePerSessionThreads();
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
-            session = OrtEnvironment.getEnvironment().createSession(file.getPath(), options);
-            input = session.getInputNames().iterator().next();
-            // Premier passage à vide (comme dans la page) : le premier calcul prépare tout, il est bien plus long ; sans
-            // lui, la première photo fausserait le temps par photo affiché.
-            byte[] gray = new byte[Models.SIDE * Models.SIDE * 3];
-            java.util.Arrays.fill(gray, (byte) 128);
-            embed(gray, Models.SIDE);
+            for (Map.Entry<String, Long> d : dims.entrySet()) options.setSymbolicDimensionValue(d.getKey(), d.getValue());
+            if ("xnnpack".equals(engine)) {
+                Map<String, String> xnn = new LinkedHashMap<>();
+                xnn.put("intra_op_num_threads", String.valueOf(threads));
+                options.addXnnpack(xnn);
+            } else if ("nnapi".equals(engine)) {
+                // Puce d'IA ou graphique seulement (pas le calcul de secours de NNAPI sur le processeur, très lent) ;
+                // demi-précision permise (vérifiée par `Models.SAME`).
+                options.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16, NNAPIFlags.CPU_DISABLED));
+            }
+            OrtSession s = OrtEnvironment.getEnvironment().createSession(file.getPath(), options);
+            session = s;
+            input = s.getInputNames().iterator().next();
+            try {
+                // Premier passage à vide (comme dans la page) : le premier calcul prépare tout, il est bien plus long ;
+                // sans lui, la première photo fausserait le temps par photo affiché.
+                byte[] gray = new byte[Models.SIDE * Models.SIDE * 3];
+                Arrays.fill(gray, (byte) 128);
+                embed(gray, Models.SIDE);
+            } catch (OrtException | RuntimeException e) {
+                closeNow();
+                throw e;
+            }
         }
 
         float[] embed(byte[] rgb, int side) throws OrtException {
@@ -69,6 +103,15 @@ public class ModelsPlugin extends Plugin {
                 OnnxValue out = result.get(spec.output).orElse(result.get(0));
                 return Models.vector(((OnnxTensor) out).getFloatBuffer(), spec.dim);
             }
+        }
+
+        void closeNow() {
+            try {
+                session.close();
+            } catch (OrtException ignored) {
+                // Déjà fermée.
+            }
+            queue.shutdown();
         }
 
         /** Après le calcul en cours (la session ne doit jamais être fermée pendant un calcul). */
@@ -111,16 +154,170 @@ public class ModelsPlugin extends Plugin {
         return sharedThreads;
     }
 
+    /** Un essai à la fois (les deux modèles se chargent ensemble) : sinon chacun ralentirait les mesures de l'autre. */
+    private static final Object TUNE_LOCK = new Object();
+
     private final Map<String, Engine> engines = new ConcurrentHashMap<>();
     private final Map<String, AtomicBoolean> stops = new ConcurrentHashMap<>();
     /** Téléchargements et préparation : hors du fil des modules de Capacitor (la galerie y répond). */
     private final ExecutorService loader = Executors.newFixedThreadPool(2);
 
+    private SharedPreferences prefs() {
+        return getContext().getSharedPreferences("models", Context.MODE_PRIVATE);
+    }
+
+    private File modelsDir() {
+        return new File(getContext().getFilesDir(), "models");
+    }
+
+    /** Progression des téléchargements d'un modèle, ses versions mises bout à bout. */
+    private final class Bytes {
+        final String kind;
+        long before;
+        long expected;
+        boolean cached = true;
+
+        Bytes(String kind, Models.Spec[] specs) {
+            this.kind = kind;
+            for (Models.Spec s : specs) expected += s.bytes;
+        }
+
+        File download(Models.Spec spec, AtomicBoolean stop) throws Exception {
+            long start = before;
+            File file = Models.download(modelsDir(), spec, (loaded, total, wasCached) -> {
+                cached &= wasCached;
+                JSObject e = new JSObject();
+                e.put("kind", kind);
+                e.put("loaded", start + loaded);
+                e.put("total", Math.max(expected, start + total));
+                e.put("cached", cached);
+                notifyListeners("progress", e);
+            }, stop::get);
+            before = start + file.length();
+            expected = Math.max(expected - spec.bytes + file.length(), before);
+            return file;
+        }
+    }
+
+    /** Ce que `load` a préparé : le modèle, et ce que le téléphone a essayé. */
+    private static final class Loaded {
+        final Engine engine;
+        final String report;
+
+        Loaded(Engine engine, String report) {
+            this.engine = engine;
+            this.report = report;
+        }
+    }
+
+    /** Le choix gardé, s'il marche encore (fichier là, session créée) ; sinon null, et les essais sont refaits. */
+    private Loaded saved(String kind, AtomicBoolean stop) {
+        Models.Choice choice = Models.Choice.parse(prefs().getString(TUNING + kind, null));
+        if (choice == null) return null;
+        Models.Spec spec = Models.spec(kind, choice.dtype);
+        if (spec == null) return null;
+        try {
+            File file = new Bytes(kind, new Models.Spec[] { spec }).download(spec, stop);
+            return new Loaded(new Engine(spec, file, choice.engine, choice.dims), "choix gardé : " + spec.dtype + "/" + choice.engine);
+        } catch (Throwable t) {
+            if (stop.get()) throw new IllegalStateException("arrêté");
+            return null;
+        }
+    }
+
+    /**
+     * Les essais (une fois par téléphone) : chaque version du modèle (`Models.variants`), avec chaque façon de calculer
+     * (`Models.ENGINES`), sur l'image d'essai : 3 calculs chronométrés après un passage à vide, temps médian ; vecteur
+     * comparé à celui du processeur seul (même version). Le meilleur est gardé (`Models.choose`), les autres fermés ; une
+     * version qui n'a pas gagné est effacée du téléphone.
+     */
+    private Loaded tune(String kind, AtomicBoolean stop) throws Exception {
+        Models.Spec[] specs = Models.variants(kind);
+        Bytes bytes = new Bytes(kind, specs);
+        Map<Models.Spec, File> files = new LinkedHashMap<>();
+        List<Models.Trial> trials = new ArrayList<>();
+        for (Models.Spec spec : specs) {
+            try {
+                files.put(spec, bytes.download(spec, stop));
+            } catch (Exception e) {
+                // Une version de plus introuvable (réseau coupé) : on essaie celles qu'on a.
+                if (stop.get() || files.isEmpty()) throw e;
+                trials.add(new Models.Trial(spec.dtype, "téléchargement", -1, 0));
+            }
+        }
+        synchronized (TUNE_LOCK) {
+            byte[] image = Models.testImage(Models.SIDE);
+            Models.Trial best = null;
+            Engine bestEngine = null;
+            Map<String, Long> bestDims = null;
+            try {
+                for (Map.Entry<Models.Spec, File> f : files.entrySet()) {
+                    Models.Spec spec = f.getKey();
+                    Map<String, Long> dims = dims(spec, f.getValue());
+                    float[] reference = null;
+                    for (String engine : Models.ENGINES) {
+                        if (stop.get()) throw new IllegalStateException("arrêté");
+                        Engine e = null;
+                        Models.Trial trial;
+                        try {
+                            e = new Engine(spec, f.getValue(), engine, dims);
+                            float[] v = e.embed(image, Models.SIDE);
+                            double[] ms = new double[3];
+                            for (int i = 0; i < ms.length; i++) {
+                                long t0 = System.nanoTime();
+                                v = e.embed(image, Models.SIDE);
+                                ms[i] = (System.nanoTime() - t0) / 1e6;
+                            }
+                            Arrays.sort(ms);
+                            if (reference == null && "cpu".equals(engine)) reference = v;
+                            trial = new Models.Trial(spec.dtype, engine, ms[1], reference == null ? 0 : Models.cosine(v, reference));
+                        } catch (Throwable t) {
+                            trial = new Models.Trial(spec.dtype, engine, -1, 0);
+                        }
+                        trials.add(trial);
+                        if (e != null && Models.better(trial, best)) {
+                            if (bestEngine != null) bestEngine.closeNow();
+                            best = trial;
+                            bestEngine = e;
+                            bestDims = dims;
+                        } else if (e != null) {
+                            e.closeNow();
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                if (bestEngine != null) bestEngine.closeNow();
+                throw e;
+            }
+            if (bestEngine == null) throw new IllegalStateException("aucune façon de calculer n'a marché : " + trials);
+            for (Map.Entry<Models.Spec, File> f : files.entrySet()) {
+                if (f.getKey() != bestEngine.spec) f.getValue().delete();
+            }
+            prefs().edit().putString(TUNING + kind, new Models.Choice(best.dtype, best.engine, bestDims).toString()).apply();
+            StringBuilder report = new StringBuilder();
+            for (Models.Trial t : trials) report.append(report.length() > 0 ? " ; " : "").append(t);
+            return new Loaded(bestEngine, report + " → " + best.dtype + "/" + best.engine);
+        }
+    }
+
+    /** Les tailles des entrées du modèle à fixer (`Models.fixedDims`), lues dans une session sans calcul. */
+    private static Map<String, Long> dims(Models.Spec spec, File file) {
+        try (
+            OrtSession.SessionOptions options = new OrtSession.SessionOptions();
+            OrtSession s = OrtEnvironment.getEnvironment().createSession(file.getPath(), options)
+        ) {
+            NodeInfo in = s.getInputInfo().values().iterator().next();
+            TensorInfo info = (TensorInfo) in.getInfo();
+            return Models.fixedDims(info.getDimensionNames(), info.getShape(), spec.crop);
+        } catch (Throwable t) {
+            return Collections.emptyMap();
+        }
+    }
+
     @PluginMethod
     public void load(PluginCall call) {
         String kind = call.getString("kind");
-        Models.Spec spec = Models.spec(kind);
-        if (spec == null) {
+        if (Models.spec(kind) == null) {
             call.reject("modèle inconnu : " + kind);
             return;
         }
@@ -128,16 +325,14 @@ public class ModelsPlugin extends Plugin {
         stops.put(kind, stop);
         loader.execute(() -> {
             try {
-                File file = Models.download(new File(getContext().getFilesDir(), "models"), spec, (loaded, total, cached) -> {
-                    JSObject e = new JSObject();
-                    e.put("kind", kind);
-                    e.put("loaded", loaded);
-                    e.put("total", total);
-                    e.put("cached", cached);
-                    notifyListeners("progress", e);
-                }, stop::get);
-                if (stop.get()) throw new IllegalStateException("arrêté");
-                Engine engine = new Engine(spec, file);
+                environment();
+                Loaded loaded = saved(kind, stop);
+                if (loaded == null) loaded = tune(kind, stop);
+                Engine engine = loaded.engine;
+                if (stop.get()) {
+                    engine.closeNow();
+                    throw new IllegalStateException("arrêté");
+                }
                 Engine old = engines.put(kind, engine);
                 if (old != null) old.close();
                 if (stop.get()) {
@@ -147,6 +342,9 @@ public class ModelsPlugin extends Plugin {
                 }
                 JSObject out = new JSObject();
                 out.put("threads", engine.threads);
+                out.put("dtype", engine.spec.dtype);
+                out.put("engine", engine.engine);
+                out.put("report", loaded.report);
                 call.resolve(out);
             } catch (Throwable t) {
                 call.reject(String.valueOf(t.getMessage() != null ? t.getMessage() : t));

@@ -1,18 +1,8 @@
 import { useRef } from 'react';
-import { T, bytes, duration, num } from '../i18n';
-import type { Progress } from '../lib/scan';
+import { T, duration } from '../i18n';
+import { android } from '../platform';
+import { LABELS, progressCount, type Shown } from './scanText';
 import { TwinCards } from './TwinCards';
-
-type Shown = Progress | { phase: 'listing'; done: number; total: 0 };
-
-const LABELS: Record<Shown['phase'], string> = {
-  listing: T.scan.listing,
-  analyze: T.scan.analyze,
-  model: T.scan.model,
-  loading: T.scan.loading,
-  similar: T.scan.similar,
-  pairs: T.scan.pairs,
-};
 
 /** Progression de l'analyse, avec une estimation du temps restant pour les étapes longues. */
 export function ScanScreen({ progress, onStop }: { progress: Shown; onStop: () => void }) {
@@ -27,8 +17,7 @@ export function ScanScreen({ progress, onStop }: { progress: Shown; onStop: () =
     const rate = (done - started.current.done) / elapsed;
     if (rate > 0 && elapsed > 2) remaining = T.scan.remaining(duration((total - done) / rate));
   }
-  const count =
-    phase === 'model' ? (total ? `${bytes(done)} / ${bytes(total)}` : '') : phase === 'listing' ? num(done) : phase === 'pairs' || phase === 'loading' ? '' : `${num(done)} / ${num(total)}`;
+  const count = progressCount(progress);
 
   return (
     <section className="scan" aria-live="polite">
@@ -44,6 +33,8 @@ export function ScanScreen({ progress, onStop }: { progress: Shown; onStop: () =
       <button className="secondary" onClick={onStop}>
         {T.scan.stop}
       </button>
+      {/* Android : l'analyse continue écran éteint (service au premier plan, 0.13.2). */}
+      {android && <p className="muted small background-note">{T.android.background}</p>}
     </section>
   );
 }

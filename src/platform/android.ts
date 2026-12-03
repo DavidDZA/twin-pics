@@ -13,12 +13,14 @@ interface GalleryPlugin {
   requestAccess(): Promise<{ access: GalleryAccess }>;
   list(): Promise<{ photos: GalleryPhoto[] }>;
   trash(o: { ids: number[]; trashed: boolean }): Promise<{ cancelled: boolean; missing: number[] }>;
-  keepAwake(o: { on: boolean }): Promise<void>;
+  backgroundStart(o: { channel: string; title: string; text: string }): Promise<void>;
+  backgroundProgress(o: { text: string; done: number; total: number }): Promise<void>;
+  backgroundStop(o: { title?: string; text?: string }): Promise<void>;
   openSettings(): Promise<void>;
 }
 
 interface ModelsPlugin {
-  load(o: { kind: NativeKind }): Promise<{ threads: number }>;
+  load(o: { kind: NativeKind }): Promise<{ threads: number; dtype?: string; engine?: string; report?: string }>;
   embed(o: { kind: NativeKind; data: string; side: number }): Promise<{ vector: number[]; ms: number }>;
   release(o: { kind: NativeKind }): Promise<void>;
   addListener(event: 'progress', fn: (e: { kind: NativeKind; loaded: number; total: number; cached: boolean }) => void): Promise<PluginListenerHandle>;
@@ -50,7 +52,11 @@ function native(): AndroidApi {
     requestAccess: async () => (await g.requestAccess()).access,
     list: async () => (await g.list()).photos,
     trash: (ids, trashed) => g.trash({ ids, trashed }),
-    keepAwake: (on) => void g.keepAwake({ on }).catch(() => undefined),
+    background: {
+      start: (texts) => void g.backgroundStart(texts).catch(() => undefined),
+      progress: (text, done, total) => void g.backgroundProgress({ text, done, total }).catch(() => undefined),
+      stop: (done) => void g.backgroundStop(done ?? {}).catch(() => undefined),
+    },
     openSettings: () => void g.openSettings(),
   };
 }

@@ -3,7 +3,7 @@
  * fonctions séparées). Stats et badges : bouton en haut. Même interface sur le site, dans l'appli PC et l'appli Android (`platform/`) ; le site ne supprime pas.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { T } from './i18n';
+import { T, num } from './i18n';
 import { canPickDirectory, listDirectory, listFileList, mergeListings, type Listing } from './lib/files';
 import { addFolder, folderLabels, folderName, uniqueNames, type Folder } from './lib/folders';
 import { scan, type Progress, type ScanResult } from './lib/scan';
@@ -21,6 +21,8 @@ import { Footer } from './components/Footer';
 import { StatsDialog } from './components/StatsDialog';
 import { Toasts } from './components/Toasts';
 import { countScan } from './lib/statsStore';
+import { backgroundReporter } from './lib/background';
+import { progressLine } from './components/scanText';
 
 /** Dossiers vraiment analysés : leurs noms et, dans l'appli PC, leurs chemins (pour supprimer). */
 interface Scanned {
@@ -181,23 +183,37 @@ export default function App() {
   const analyzeGallery = async () => {
     const controller = new AbortController();
     abort.current = controller;
-    setScreen({ name: 'scan', progress: { phase: 'listing', done: 0, total: 0 } });
-    android!.keepAwake(true);
+    const first = { phase: 'listing', done: 0, total: 0 } as const;
+    setScreen({ name: 'scan', progress: first });
+    // L'analyse continue écran éteint ou dans une autre appli (service au premier plan et sa notification, 0.13.2).
+    const bg = android!.background;
+    bg.start({ channel: T.android.notifChannel, title: T.android.notifTitle, text: progressLine(first) });
+    const toNotification = backgroundReporter(bg, progressLine);
+    let done: { title: string; text: string } | undefined;
     try {
       const photos = await gallery.refresh();
       const listing = listGallery(photos, gallery.off);
       if (controller.signal.aborted) throw new DOMException('', 'AbortError');
-      const result = await scan(listing, { similar, junkModel, signal: controller.signal, onProgress: (progress) => setScreen({ name: 'scan', progress }) });
+      const result = await scan(listing, {
+        similar,
+        junkModel,
+        signal: controller.signal,
+        onProgress: (progress) => {
+          setScreen({ name: 'scan', progress });
+          toNotification(progress);
+        },
+      });
       countScan(
         result.photos.length,
         albumsOf(photos).flatMap((a) => (gallery.off.has(a.path) ? [] : [a.path])),
       );
       setScreen({ name: 'results', result, scanned: { names: [], roots: [] } });
+      done = { title: T.android.notifDone, text: T.android.notifDoneText(num(result.photos.length)) };
     } catch (err) {
       if ((err as Error).name === 'AbortError') setScreen({ name: 'start' });
       else setScreen({ name: 'start', error: T.scan.failed(String((err as Error).message ?? err)) });
     } finally {
-      android!.keepAwake(false);
+      bg.stop(done);
     }
   };
 

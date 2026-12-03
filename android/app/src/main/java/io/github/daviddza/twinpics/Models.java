@@ -39,9 +39,15 @@ final class Models {
         final String output;
         /** Taille du vecteur. */
         final int dim;
+        /** Version du modèle (`q8`, `fp32`) : nomme ses vecteurs côté page. */
+        final String dtype;
+        /** Taille du fichier (octets), pour la progression avant qu'il ne soit téléchargé. */
+        final long bytes;
 
-        Spec(String kind, String url, String file, int crop, float[] mean, float[] std, String output, int dim) {
+        Spec(String kind, String dtype, String url, String file, long bytes, int crop, float[] mean, float[] std, String output, int dim) {
             this.kind = kind;
+            this.dtype = dtype;
+            this.bytes = bytes;
             this.url = url;
             this.file = file;
             this.crop = crop;
@@ -54,8 +60,24 @@ final class Models {
 
     static final Spec DINO = new Spec(
         "dino",
+        "q8",
         "https://huggingface.co/onnx-community/dinov2-small/resolve/main/onnx/model_quantized.onnx",
         "dinov2-small-q8.onnx",
+        24446700,
+        224,
+        new float[] { 0.485f, 0.456f, 0.406f },
+        new float[] { 0.229f, 0.224f, 0.225f },
+        "last_hidden_state",
+        384
+    );
+
+    /** DINOv2 non quantifié (0.13.2) : plus lourd, essayé une fois par `ModelsPlugin.tune` (parfois plus rapide). */
+    static final Spec DINO_FP32 = new Spec(
+        "dino",
+        "fp32",
+        "https://huggingface.co/onnx-community/dinov2-small/resolve/main/onnx/model.onnx",
+        "dinov2-small-fp32.onnx",
+        88532934,
         224,
         new float[] { 0.485f, 0.456f, 0.406f },
         new float[] { 0.229f, 0.224f, 0.225f },
@@ -65,8 +87,10 @@ final class Models {
 
     static final Spec CLIP = new Spec(
         "clip",
+        "fp32",
         "https://huggingface.co/Xenova/mobileclip_s1/resolve/main/onnx/vision_model.onnx",
         "mobileclip-s1-vision-fp32.onnx",
+        86048150,
         256,
         null,
         null,
@@ -80,6 +104,161 @@ final class Models {
         if (DINO.kind.equals(kind)) return DINO;
         if (CLIP.kind.equals(kind)) return CLIP;
         return null;
+    }
+
+    /** Une version précise d'un modèle (choix gardé par le téléphone) ; null si inconnue. */
+    static Spec spec(String kind, String dtype) {
+        for (Spec s : variants(kind)) if (s.dtype.equals(dtype)) return s;
+        return null;
+    }
+
+    /** Les versions essayées, la version habituelle en premier. */
+    static Spec[] variants(String kind) {
+        if (DINO.kind.equals(kind)) return new Spec[] { DINO, DINO_FP32 };
+        if (CLIP.kind.equals(kind)) return new Spec[] { CLIP };
+        return new Spec[0];
+    }
+
+    // ── Choix de la façon de calculer (0.13.2) ─────────────────────────────────────────────────────────────────────
+    //
+    // Chaque téléphone est différent : le même calcul peut aller plus vite avec XNNPACK (module d'ONNX Runtime, bon pour
+    // les convolutions de MobileCLIP), sur la puce d'IA ou graphique (NNAPI), ou avec DINOv2 non quantifié. Le téléphone
+    // essaie une fois chaque façon sur une image d'essai (`ModelsPlugin.tune`) et garde la plus rapide qui donne le même
+    // vecteur que le processeur seul (la façon habituelle).
+
+    /** Façons de calculer : processeur seul (ONNX Runtime), XNNPACK, puce d'IA ou graphique (NNAPI). */
+    static final String[] ENGINES = { "cpu", "xnnpack", "nnapi" };
+
+    /** Même vecteur, à peu de chose près (NNAPI peut calculer en demi-précision). */
+    static final double SAME = 0.995;
+    /** Une autre façon que la façon habituelle doit faire gagner au moins 10 %. */
+    static final double GAIN = 0.9;
+
+    /** Un essai : une version, une façon, son temps par photo, sa ressemblance avec le processeur seul. */
+    static final class Trial {
+        final String dtype;
+        final String engine;
+        /** Temps par photo (ms) ; négatif : échec. */
+        final double ms;
+        final double cosine;
+
+        Trial(String dtype, String engine, double ms, double cosine) {
+            this.dtype = dtype;
+            this.engine = engine;
+            this.ms = ms;
+            this.cosine = cosine;
+        }
+
+        boolean ok() {
+            return ms >= 0 && cosine >= SAME;
+        }
+
+        @Override
+        public String toString() {
+            return dtype + "/" + engine + " " + (ms < 0 ? "échec" : Math.round(ms) + " ms" + (cosine < SAME ? " (vecteur différent : " + String.format(java.util.Locale.ROOT, "%.3f", cosine) + ")" : ""));
+        }
+    }
+
+    /**
+     * `candidate` remplace `best` : il marche, et il est au moins 10 % plus rapide. Le premier essai (version habituelle,
+     * processeur seul) est la référence.
+     */
+    static boolean better(Trial candidate, Trial best) {
+        if (!candidate.ok()) return false;
+        if (best == null || !best.ok()) return true;
+        return candidate.ms < best.ms * GAIN;
+    }
+
+    /** Le meilleur des essais, dans l'ordre où ils ont été faits (null : aucun n'a marché). */
+    static Trial choose(java.util.List<Trial> trials) {
+        Trial best = null;
+        for (Trial t : trials) if (better(t, best)) best = t;
+        return best;
+    }
+
+    static double cosine(float[] a, float[] b) {
+        if (a.length != b.length) return 0;
+        double dot = 0, na = 0, nb = 0;
+        for (int i = 0; i < a.length; i++) {
+            dot += a[i] * b[i];
+            na += a[i] * a[i];
+            nb += b[i] * b[i];
+        }
+        return na == 0 || nb == 0 ? 0 : dot / Math.sqrt(na * nb);
+    }
+
+    /** Image d'essai, toujours la même : dégradés et motifs colorés (une image unie cacherait des erreurs de calcul). */
+    static byte[] testImage(int side) {
+        byte[] rgb = new byte[side * side * 3];
+        for (int y = 0; y < side; y++) {
+            for (int x = 0; x < side; x++) {
+                int i = (y * side + x) * 3;
+                rgb[i] = (byte) (x * 255 / side);
+                rgb[i + 1] = (byte) (y * 255 / side);
+                rgb[i + 2] = (byte) (((x / 16 + y / 16) % 2) * 160 + ((x * y) % 64));
+            }
+        }
+        return rgb;
+    }
+
+    /**
+     * Le choix gardé par le téléphone : version, façon, tailles fixées des entrées (`batch_size=1,height=224`…).
+     * `Choice.parse(c.toString())` redonne le même choix ; null si illisible.
+     */
+    static final class Choice {
+        final String dtype;
+        final String engine;
+        final java.util.LinkedHashMap<String, Long> dims;
+
+        Choice(String dtype, String engine, java.util.Map<String, Long> dims) {
+            this.dtype = dtype;
+            this.engine = engine;
+            this.dims = new java.util.LinkedHashMap<>(dims);
+        }
+
+        @Override
+        public String toString() {
+            StringBuilder s = new StringBuilder(dtype + "|" + engine + "|");
+            boolean first = true;
+            for (java.util.Map.Entry<String, Long> e : dims.entrySet()) {
+                if (!first) s.append(',');
+                s.append(e.getKey()).append('=').append(e.getValue());
+                first = false;
+            }
+            return s.toString();
+        }
+
+        static Choice parse(String text) {
+            if (text == null) return null;
+            String[] parts = text.split("\\|", -1);
+            if (parts.length != 3 || java.util.Arrays.asList(ENGINES).indexOf(parts[1]) < 0) return null;
+            java.util.LinkedHashMap<String, Long> dims = new java.util.LinkedHashMap<>();
+            if (!parts[2].isEmpty()) {
+                for (String pair : parts[2].split(",")) {
+                    int eq = pair.lastIndexOf('=');
+                    if (eq <= 0) return null;
+                    try {
+                        dims.put(pair.substring(0, eq), Long.parseLong(pair.substring(eq + 1)));
+                    } catch (NumberFormatException e) {
+                        return null;
+                    }
+                }
+            }
+            return new Choice(parts[0], parts[1], dims);
+        }
+    }
+
+    /**
+     * Tailles fixées des entrées du modèle (ONNX Runtime optimise mieux, NNAPI les exige) : chaque dimension nommée
+     * (variable) de l'entrée [lot, couleurs, hauteur, largeur] reçoit 1, 3, `crop`, `crop`.
+     */
+    static java.util.Map<String, Long> fixedDims(String[] names, long[] shape, int crop) {
+        long[] values = { 1, 3, crop, crop };
+        java.util.LinkedHashMap<String, Long> dims = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < Math.min(names.length, shape.length) && i < 4; i++) {
+            if (shape[i] < 0 && names[i] != null && !names[i].isEmpty()) dims.put(names[i], values[i]);
+        }
+        return dims;
     }
 
     /**

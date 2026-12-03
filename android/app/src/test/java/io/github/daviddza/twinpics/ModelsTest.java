@@ -112,6 +112,86 @@ public class ModelsTest {
     }
 
     @Test
+    public void versionsEssayees() {
+        assertArrayEquals(new Models.Spec[] { Models.DINO, Models.DINO_FP32 }, Models.variants("dino"));
+        assertArrayEquals(new Models.Spec[] { Models.CLIP }, Models.variants("clip"));
+        assertEquals(0, Models.variants("autre").length);
+        assertSame(Models.DINO_FP32, Models.spec("dino", "fp32"));
+        assertSame(Models.DINO, Models.spec("dino", "q8"));
+        assertNull(Models.spec("clip", "q8"));
+        // Même préparation des photos pour les deux versions de DINOv2.
+        assertEquals(Models.DINO.crop, Models.DINO_FP32.crop);
+        assertArrayEquals(Models.DINO.mean, Models.DINO_FP32.mean, 0f);
+        assertArrayEquals(Models.DINO.std, Models.DINO_FP32.std, 0f);
+        assertEquals(Models.DINO.output, Models.DINO_FP32.output);
+    }
+
+    private static Models.Trial trial(String dtype, String engine, double ms, double cosine) {
+        return new Models.Trial(dtype, engine, ms, cosine);
+    }
+
+    @Test
+    public void choixDeLaFaconDeCalculer() {
+        Models.Trial cpu = trial("q8", "cpu", 600, 1);
+        // Plus rapide de plus de 10 %, même vecteur : choisi.
+        assertSame(cpu, Models.choose(java.util.Arrays.asList(cpu, trial("q8", "xnnpack", 580, 1))));
+        Models.Trial nnapi = trial("q8", "nnapi", 200, 0.999);
+        assertSame(nnapi, Models.choose(java.util.Arrays.asList(cpu, trial("q8", "xnnpack", 580, 1), nnapi)));
+        // Plus rapide mais vecteur différent (puce qui calcule mal) : refusé.
+        assertSame(cpu, Models.choose(java.util.Arrays.asList(cpu, trial("q8", "nnapi", 100, 0.95))));
+        // Échec (NNAPI absent…) : ignoré.
+        assertSame(cpu, Models.choose(java.util.Arrays.asList(cpu, trial("q8", "nnapi", -1, 0))));
+        // La version habituelle a échoué : le premier qui marche.
+        Models.Trial fp32 = trial("fp32", "cpu", 900, 1);
+        assertSame(fp32, Models.choose(java.util.Arrays.asList(trial("q8", "cpu", -1, 0), fp32)));
+        // Rien ne marche.
+        assertNull(Models.choose(java.util.Arrays.asList(trial("q8", "cpu", -1, 0))));
+        assertEquals("q8/nnapi 100 ms (vecteur différent : 0.950)", trial("q8", "nnapi", 100, 0.95).toString());
+        assertEquals("q8/xnnpack échec", trial("q8", "xnnpack", -1, 0).toString());
+    }
+
+    @Test
+    public void choixGarde() {
+        java.util.Map<String, Long> dims = new java.util.LinkedHashMap<>();
+        dims.put("batch_size", 1L);
+        dims.put("height", 224L);
+        Models.Choice c = new Models.Choice("fp32", "xnnpack", dims);
+        assertEquals("fp32|xnnpack|batch_size=1,height=224", c.toString());
+        Models.Choice back = Models.Choice.parse(c.toString());
+        assertEquals("fp32", back.dtype);
+        assertEquals("xnnpack", back.engine);
+        assertEquals(dims, back.dims);
+        assertEquals(0, Models.Choice.parse("q8|cpu|").dims.size());
+        assertNull(Models.Choice.parse(null));
+        assertNull(Models.Choice.parse("q8|gpu|"));
+        assertNull(Models.Choice.parse("q8|cpu|height=x"));
+        assertNull(Models.Choice.parse("illisible"));
+    }
+
+    @Test
+    public void taillesFixees() {
+        java.util.Map<String, Long> dims = Models.fixedDims(new String[] { "batch_size", "num_channels", "height", "width" }, new long[] { -1, -1, -1, -1 }, 224);
+        assertEquals(java.util.Arrays.asList("batch_size", "num_channels", "height", "width"), new java.util.ArrayList<>(dims.keySet()));
+        assertEquals(java.util.Arrays.asList(1L, 3L, 224L, 224L), new java.util.ArrayList<>(dims.values()));
+        // Dimensions déjà fixées ou sans nom : rien à faire.
+        assertEquals(java.util.Collections.singletonMap("batch_size", 1L), Models.fixedDims(new String[] { "batch_size", "", "", "" }, new long[] { -1, 3, 256, 256 }, 256));
+    }
+
+    @Test
+    public void imageEtRessemblance() {
+        byte[] a = Models.testImage(256);
+        assertEquals(256 * 256 * 3, a.length);
+        assertArrayEquals(a, Models.testImage(256));
+        java.util.Set<Byte> blues = new java.util.HashSet<>();
+        for (int i = 2; i < a.length; i += 3) blues.add(a[i]);
+        assertTrue("image variée", blues.size() > 50);
+        assertEquals(1, Models.cosine(new float[] { 3, 4 }, new float[] { 6, 8 }), 1e-9);
+        assertEquals(0, Models.cosine(new float[] { 1, 0 }, new float[] { 0, 1 }), 1e-9);
+        assertEquals(0, Models.cosine(new float[] { 0, 0 }, new float[] { 1, 1 }), 1e-9);
+        assertEquals(0, Models.cosine(new float[] { 1 }, new float[] { 1, 1 }), 1e-9);
+    }
+
+    @Test
     public void vitesseDesCoeurs() throws Exception {
         File cpus = Files.createTempDirectory("cpu").toFile();
         long[] capacity = { 400, 400, 1024 };
