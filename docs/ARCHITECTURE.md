@@ -27,7 +27,8 @@ Trois écrans (`App.tsx`), et le bouton « Stats et badges » en haut :
 - **Départ** (`StartScreen`) : la **liste des dossiers** (§ 1.1), « Choisir un dossier de photos » puis « Ajouter un
   dossier », « Analyser » ; cases « Chercher aussi les photos similaires » et « Reconnaître aussi les documents… »
   (retenues : `opt-similar`, `opt-junk-model`, localStorage). Sur le site, une ligne renvoie vers l'appli PC.
-- **Analyse** (`ScanScreen`) : étape en cours, barre de progression, temps restant estimé, « Arrêter ».
+- **Analyse** (`ScanScreen`) : étape en cours, barre de progression, temps restant estimé, « Arrêter » ; sur Android,
+  l'analyse continue écran éteint ou dans une autre appli, avec une notification (0.13.2, § 2.3).
   « Téléchargement du modèle » ne s'affiche que s'il est vraiment téléchargé, sinon « Préparation du modèle ».
 - **Résultats** (`Results`), **une seule page** (0.7). Une barre en haut : **« Doublons | Photos inutiles »** (nombre de
   photos ; un clic passe de l'une à l'autre, la dernière ouverte est retenue : `last-function`), « Relancer »,
@@ -112,6 +113,7 @@ src/
     display.ts         chemins affichés à partir du dossier analysé
     scan.ts            l'analyse de bout en bout (base, lecture, workers, modèle, paires)
     nativeModel.ts     modèles sur le moteur natif du téléphone (Android, § 3.7) : carré RVB, « worker » natif
+    background.ts      analyse en arrière-plan (Android, § 2.3) : progression envoyée à la notification
     pool.ts            limiter les tâches simultanées (Limiter), faire travailler des workers (WorkerPool), progression de la reconnaissance (PhotoProgress), workers par modèle
     analyze.worker.ts  une photo : EXIF, décodage, dHash, netteté, miniature, SHA-256, entrée du modèle
     embed.worker.ts    le modèle des photos similaires (vecteur de 384 nombres par photo)
@@ -119,10 +121,12 @@ src/
     imagehash.ts       dHash, Hamming, netteté, cosinus : code pur, testé sous Node
     groups.ts          paires candidates, groupes, suggestion : code pur
     db.ts model.ts messages.ts
-  components/        écrans et briques (Results, Space, GroupCard, Sorter, SwipeSorter, RemoveDialog, Viewer, StatsDialog…)
+  components/        écrans et briques (Results, Space, GroupCard, Sorter, SwipeSorter, RemoveDialog, Viewer, StatsDialog…) ;
+                     scanText.ts : textes de la progression (écran d'analyse, notification)
   i18n/              un dictionnaire par langue (fr.ts en référence)
 android/             appli Android (Capacitor) : Gallery.java (MediaStore), GalleryPlugin.java, MainActivity.java ;
-                     Models.java + ModelsPlugin.java : moteur natif des modèles (ONNX Runtime pour Android, § 3.7)
+                     Models.java + ModelsPlugin.java : moteur natif des modèles (ONNX Runtime pour Android, § 3.7) ;
+                     AnalysisService.java : analyse en arrière-plan (service au premier plan, § 2.3)
 tests/  e2e/  e2e-pc/  e2e-android/  Vitest, Playwright site, appli PC, téléphone simulé (e2e/photos.ts : dossier d'essai)
 scripts/             construction et lancement de l'appli PC, icône (build/icon.ico, depuis public/favicon.svg)
 tools/vitesse/       banc de mesure de vitesse (décodage, modèle sur processeur ou carte graphique), § 3.5
@@ -202,7 +206,26 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
   nombres de photos des dossiers soient à jour (0.12.3 ; avant, ils restaient ceux d'avant la suppression).
 - **Arrêter** : coupe aussi un modèle en cours de chargement (`loadModel` reçoit le signal) ; avant la 0.12.2, l'arrêt
   attendait la fin du téléchargement et de la préparation, ce qui figeait le téléphone.
-- **Écran allumé** pendant l'analyse. Page fermée par Android faute de mémoire : rouverte (ce qui est analysé est en base).
+- **Analyse en arrière-plan** (0.13.2, demandée par l'utilisateur le 03/12/2026 : 18 000 photos sur son téléphone, environ
+  2 h 30 la première fois) : pendant l'analyse, un **service au premier plan** (`AnalysisService.java`) garde l'appli en
+  vie écran éteint ou dans une autre appli, avec une **notification** de progression (une ligne par étape, « Analyse des
+  photos : 120 / 18 000 », barre ; `progressLine` dans `scanText.ts`, envoyée au plus toutes les 2 s par
+  `backgroundReporter`, `background.ts`). Sans lui, Android fige une appli en arrière-plan en quelques secondes et peut
+  la fermer. Détails :
+  - **verrou partiel** (`PARTIAL_WAKE_LOCK`, 10 h au plus) : le processeur reste éveillé, l'écran peut s'éteindre ;
+  - **type** « traitement de médias » (`mediaProcessing`, Android 15 et plus), « synchronisation de données »
+    (`dataSync`) avant ; Android 15 les limite à 6 h par jour (`onTimeout` : le service s'arrête proprement) ;
+  - **page** : la WebView garde la priorité de l'appli même cachée (`setRendererPriorityPolicy(IMPORTANT, false)` dans
+    `MainActivity`) ; Capacitor ne met pas ses minuteries en pause (`KeepRunning`, vrai par défaut) ;
+  - **fin** : le service s'arrête ; si l'appli n'est pas à l'écran, une notification « Analyse terminée — n photos
+    analysées » la rouvre d'un toucher (effacée au retour dans l'appli) ; « Arrêter » ou une erreur : rien ;
+  - **notifications** (Android 13 et plus) : la permission est demandée une fois, au début de la première analyse ;
+    refusée, le service marche quand même (notification cachée) ;
+  - service refusé par Android (rare) : l'écran reste allumé, comme avant la 0.13.2 (`FLAG_KEEP_SCREEN_ON`) ;
+  - à l'écran d'analyse : « Tu peux éteindre l'écran ou changer d'appli… laisse le téléphone en charge » ;
+  - **Play Console** : ces permissions (`FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_MEDIA_PROCESSING`) demandent
+    une déclaration (*Contenu de l'appli → Services de premier plan*), ANDROID.md § 3.
+  Page fermée par Android malgré tout (mémoire) : ce qui est analysé est en base, une nouvelle analyse reprend là.
 - **Mémoire** : 3 workers d'analyse au plus (2 si le téléphone a 4 Go ou moins ; une photo de 50 Mpx décodée = 200 Mo) ;
   les modèles tournent dans le **moteur natif** (0.13, § 3.7) ; s'il échoue, dans la page : un worker par modèle sur le
   processeur, **deux** à partir de 8 Go et 8 cœurs (0.12.4, `modelWorkers` ; chacun garde tout le modèle, 100 à 250 Mo).
@@ -215,7 +238,7 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.13.1 → code 1301). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.13.2 → code 1302). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
@@ -472,8 +495,37 @@ page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 
   photos est la bonne. Un vrai téléphone a 8 cœurs (4 fils par modèle au lieu de 2) et un processeur ARM, où ONNX Runtime
   calcule le `q8` avec des instructions dédiées : il devrait faire mieux ; seul l'essai de l'utilisateur le dira. Si
   DINOv2 reste le plus lent, essayer sa version `fp32` (88 Mo) : sur un processeur sans ces instructions, le `q8` y perd.
-- Pas encore : carte graphique ou puce d'IA du téléphone (NNAPI, à mesurer : beaucoup d'opérations y retombent sur le
-  processeur), décodage par Android (`ImageDecoder` : plus rapide, lirait le HEIC).
+- **Mesuré sur le téléphone de l'utilisateur** (03/12/2026, 0.13.1, milieu de gamme, 6 cœurs choisis) : DINOv2
+  **609 ms** par photo, MobileCLIP **453 ms** ; 69 photos en 35 s, soit 0,5 s par photo : ce sont les modèles qui
+  fixent le pas, pas la lecture des photos. Pour ses 18 000 photos : environ 2 h 30 la première fois, d'où l'analyse
+  en arrière-plan (§ 2.3) et les essais qui suivent.
+- **Le téléphone choisit sa façon de calculer** (0.13.2, `ModelsPlugin.tune`, `Models.choose`) : chaque téléphone est
+  différent, et les mesures du téléphone simulé (x86) ne disent rien d'un processeur ARM ni de sa puce d'IA. À la
+  première analyse, pour chaque modèle, le téléphone essaie chaque **version** (`Models.variants` : DINOv2 `q8` et
+  `fp32`, 88 Mo de plus téléchargés une fois ; MobileCLIP `fp32`) avec chaque **façon de calculer** (`Models.ENGINES`) :
+  - `cpu` : ONNX Runtime seul (la façon de la 0.13) ;
+  - `xnnpack` : module XNNPACK d'ONNX Runtime, souvent plus rapide pour les convolutions (MobileCLIP) ;
+  - `nnapi` : puce d'IA ou graphique du téléphone (NNAPI, demi-précision permise, sans le calcul de secours de NNAPI
+    sur le processeur : très lent). Abandonné par Android 15 mais encore là ; beaucoup de téléphones le font mal, d'où
+    la vérification qui suit.
+
+  Sur une image d'essai fixe (`Models.testImage` : dégradés et motifs, une image unie cacherait des erreurs) : un
+  passage à vide, puis 3 calculs chronométrés (temps médian). Le vecteur est comparé à celui du processeur seul, même
+  version : ressemblance d'au moins 0,995 (`Models.SAME`), sinon refusé (puce qui calcule mal). Le premier essai qui
+  marche est la référence ; un autre ne la remplace que s'il est **au moins 10 % plus rapide** (`Models.GAIN`). Les
+  tailles des entrées sont fixées (`setSymbolicDimensionValue`, `Models.fixedDims` : NNAPI l'exige, ONNX Runtime
+  optimise mieux). Un essai à la fois (`TUNE_LOCK`, les deux modèles se chargent ensemble ; téléchargements en dehors).
+  Le choix est **gardé** (préférences `models`, clé `tuning-1-<modèle>` : version, façon, tailles) : les analyses
+  suivantes le reprennent sans rien essayer ; changer les façons essayées = changer la clé. Une version non choisie est
+  effacée du téléphone. Choix illisible ou qui ne marche plus : nouveaux essais.
+  - **Vecteurs** : nommés d'après la version (`nativeId` : `…@q8-natif`, `…@fp32-natif`), pas d'après la façon (même
+    vecteur à 0,995 près).
+  - **Résultats** : « calculées par la puce d'IA du téléphone » si NNAPI est choisi, sinon « par le téléphone, sur n
+    cœurs ». Ce qui a été essayé est gardé dans la page (`localStorage`, `native-tuning-dino`, `native-tuning-clip`),
+    par exemple « q8/cpu 954 ms ; q8/xnnpack 1020 ms ; q8/nnapi échec ; fp32/cpu 1300 ms ; … → q8/cpu ».
+  - **« Arrêter »** pendant la préparation : la page n'attend plus le téléphone (`loadNative`, 0.13.2) ; le téléphone
+    finit l'étape en cours puis libère tout. Avant, l'écran attendait la fin de la préparation.
+- Pas encore : décodage par Android (`ImageDecoder` : plus rapide, lirait le HEIC) ; les photos récentes en premier.
 
 ## 4. Tri et suppression
 
@@ -683,6 +735,18 @@ durées par `Intl` (`bytes`, `duration`).
   gamme : 6 ; tous pareils ou inconnus : tous, 6 au plus ; un cœur de plus seulement s'il fait gagner 10 %), vitesse lue
   dans `cpu_capacity`, sinon la fréquence maximale, sinon inconnue ; Playwright : nombre de cœurs dans les résultats
   (« sur 4 cœurs »), espace d'au moins 12 px entre la liste des dossiers et la première option, fermée et ouverte.
+- **0.13.2** : `background.test.ts` — progression envoyée à la notification au plus toutes les 2 s par étape, aussitôt
+  à chaque nouvelle étape ; une ligne par étape (photos, octets, sans compte). `nativeModel.test.ts` — version choisie
+  par le téléphone (vecteurs `…@fp32-natif`, essais gardés), `nativeId`, « Arrêter » pendant la préparation sans
+  attendre le téléphone. JUnit `ModelsTest.java` — versions essayées (même préparation des photos), choix de la façon de
+  calculer (10 % plus rapide, vecteur à 0,995 près, échecs ignorés, aucune qui marche), choix gardé (écrit, relu,
+  illisible), tailles fixées, image d'essai variée, ressemblance. Playwright (fausse galerie) : service démarré puis
+  arrêté avec « Analyse terminée » et le nombre de photos, progression de la notification sans rafale ; « Arrêter »
+  pendant une préparation qui ne finit jamais (note sur l'écran éteint, service arrêté sans « Analyse terminée ») ;
+  puce d'IA et DINOv2 `fp32` choisis : textes des résultats, vecteurs `fp32-natif`. Téléphone simulé : **analyse en
+  arrière-plan** (1 500 photos, appli quittée, écran éteint, veille profonde forcée : la progression de la notification
+  avance ; au retour, résultats, plus de service ni de notification) ; avec `E2E_MODELE=1`, chaque façon de calculer
+  essayée et une choisie (annotations « Essais dino », « Essais clip »).
 - **Mis de côté** (`ignored.test.ts`) : par un bouton, ou par le tri (tout gardé, gardé en partie, nouvelle photo, tris
   différents).
 - **Tri** (`choices.test.ts`) : suggestion seule par défaut, en garder plusieurs ou aucune, groupe trié ou non, choix

@@ -88,7 +88,7 @@ async function inFrench(page: Page, settings: Record<string, string> = {}): Prom
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
     location.reload();
   }, { 'app-lang': 'fr', ...settings });
-  await expect(page.getByRole('button', { name: /^Analyser \d+ photos$/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ })).toBeVisible({ timeout: 30_000 });
 }
 
 test.beforeAll(async () => {
@@ -125,6 +125,8 @@ test.afterAll(async () => {
 });
 
 test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation', async () => {
+  // Les notifications de l'analyse en arrière-plan (0.13.2) : autorisées d'avance, leur demande est essayée plus bas.
+  shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   const total = galleryCount();
   const page = await open();
   await page.getByRole('button', { name: /Autoriser l’accès|Allow access/ }).click();
@@ -135,7 +137,7 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
 
   // Sans les modèles (décochés, comme par l'utilisateur) : ils ont leur propre essai, plus bas.
   await inFrench(page, { 'opt-similar': 'false', 'opt-junk-model': 'false' });
-  await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
+  await page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 120_000 });
   screenshot('android-resultats.png');
 
@@ -203,10 +205,10 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
 test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la page pour comparer', async () => {
   test.skip(!process.env.E2E_MODELE, 'télécharge les modèles : E2E_MODELE=1');
   test.setTimeout(1_200_000);
-  for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION']) shell(`pm grant ${PKG} android.permission.${p}`);
+  for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION', 'POST_NOTIFICATIONS']) shell(`pm grant ${PKG} android.permission.${p}`);
   const page = await open();
   await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'true' });
-  await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
+  await page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ }).click();
   // Première fois : téléchargement, puis le téléphone essaie chaque façon de calculer (0.13.2, ModelsPlugin.tune).
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 600_000 });
   console.log(`::notice title=Modèles::${await page.locator('.scan-info').innerText()}`);
@@ -238,7 +240,7 @@ test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la 
   // Comparaison, sur le même téléphone et les mêmes photos : les modèles de la page (forcés). Leurs vecteurs ont un autre
   // nom que ceux du moteur natif : tout est recalculé.
   await inFrench(page, { 'model-device': 'wasm' });
-  await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
+  await page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 420_000 });
   await expect(page.getByText(/Photos similaires calculées par le processeur/)).toBeVisible();
   console.log(`::notice title=Page (comparaison)::${await page.locator('.scan-info').innerText()}`);
@@ -261,7 +263,7 @@ function notifications(): { progress?: number; max?: number; done: boolean; serv
 test('analyse en arrière-plan : écran éteint, appli quittée, elle continue (0.13.2)', async () => {
   test.setTimeout(600_000);
   const COPIES = 1500;
-  for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION', 'POST_NOTIFICATIONS']) shell(`pm grant ${PKG} android.permission.${p}`);
+  for (const p of ['READ_MEDIA_IMAGES', 'ACCESS_MEDIA_LOCATION']) shell(`pm grant ${PKG} android.permission.${p}`);
   // Beaucoup de photos (copies d'une petite photo) : une analyse assez longue pour quitter l'appli en cours de route.
   shell(`mkdir -p /sdcard/DCIM/Fond && i=0; while [ $i -lt ${COPIES} ]; do cp /sdcard/DCIM/Vacances/plage.jpg /sdcard/DCIM/Fond/p$i.jpg; i=$((i+1)); done`);
   shell('content call --uri content://media --method scan_volume --arg external_primary');
@@ -269,7 +271,9 @@ test('analyse en arrière-plan : écran éteint, appli quittée, elle continue (
     for (let i = 0; i < 120 && galleryCount() < COPIES; i++) await sleep(1000);
     const page = await open();
     await inFrench(page, { 'opt-similar': 'false', 'opt-junk-model': 'false' });
-    await page.getByRole('button', { name: /^Analyser \d+ photos$/ }).click();
+    await page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ }).click();
+    // Première analyse : Android demande d'autoriser les notifications (une seule fois).
+    await tapSystem(/permission_allow_button/);
     await expect(page.getByText('Tu peux éteindre l’écran ou changer d’appli')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Analyse des photos…' })).toBeVisible({ timeout: 60_000 });
     // Service au premier plan et sa notification, avec la progression.

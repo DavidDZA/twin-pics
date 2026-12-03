@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 03/12/2026 (version 0.13.1). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 03/12/2026 (version 0.13.2). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -92,18 +92,26 @@
 > seulement sur un haut de gamme), sans fils qui tournent à vide (ARCHITECTURE § 3.7) ; le nombre de cœurs s'affiche
 > dans les résultats ; un espace entre la liste des dossiers et « Chercher aussi les photos similaires ».
 >
-> **Reprendre ici** (03/12/2026 ; la 0.13.1 est poussée, exe dans `release/`) :
+> (03/12) 0.13.1 essayée par l'utilisateur : 6 cœurs, DINOv2 609 ms et MobileCLIP 453 ms par photo, 69 photos en 35 s.
+> Il a **18 000 photos** : environ 2 h 30 la première fois (« ça va faire long… »). Il a choisi (« fais 1 et 2 ») :
+> **Version 0.13.2** : (1) **analyse en arrière-plan** — service au premier plan et sa notification, l'analyse continue
+> écran éteint ou dans une autre appli (ARCHITECTURE § 2.3) ; (2) **le téléphone choisit sa façon de calculer** — à la
+> première analyse, il essaie DINOv2 `q8` et `fp32`, MobileCLIP, chacun avec le processeur seul, XNNPACK et sa puce d'IA
+> (NNAPI), et garde la plus rapide qui donne le même vecteur (ARCHITECTURE § 3.7). Aussi : « Arrêter » pendant la
+> préparation d'un modèle ne fait plus attendre. Pas fait (proposé en 3e) : les photos récentes en premier.
+>
+> **Reprendre ici** (03/12/2026 ; la 0.13.2 est poussée, exe dans `release/`) :
 >
 > 0. **Android** :
->    - **par l'utilisateur** : importer la 0.13.1 dans la Play Console (*Tests internes → Créer une version*, AAB
->      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : grille de
->      deux photos, bouton « Analyser » en haut, progression de la reconnaissance ;
->    - **vitesse de la reconnaissance** : relever la ligne des résultats (« calculées par le téléphone, sur **n cœurs** »
->      et les **« n ms par photo »** de chaque modèle) et le nombre de photos, la comparer au téléphone simulé
->      (ANDROID.md § 4). Attention : la première analyse en 0.13 retélécharge les modèles et re-reconnaît toute la
->      galerie ; la suivante ne reconnaît que les nouvelles photos. Encore trop lent ? Pistes, selon les chiffres :
->      XNNPACK (module d'ONNX Runtime, rapide pour les convolutions de MobileCLIP), DINOv2 `fp32`, puce d'IA (NNAPI),
->      décodage par Android (`ImageDecoder`), ARCHITECTURE § 3.7 ;
+>    - **par l'utilisateur** : remplir la déclaration des services de premier plan dans la Play Console (ANDROID.md § 3),
+>      importer la 0.13.2 (*Tests internes → Créer une version*, AAB `twin-pics-android` de la compilation « Appli
+>      Android » de `main`), puis lancer l'analyse de toute la galerie, écran éteint, téléphone en charge ;
+>    - **à relever** : l'analyse a-t-elle continué écran éteint (notification, résultats au retour) ; la ligne des
+>      résultats (« puce d'IA » ou « n cœurs », les **« n ms par photo »**), à comparer aux 609 / 453 ms de la 0.13.1 ;
+>      la première préparation des modèles (essais) prend une à deux minutes de plus ;
+>    - encore trop lent ? Pistes : les photos récentes en premier (résultats utiles avant la fin), décodage par Android
+>      (`ImageDecoder`, si la lecture des photos devient le frein), une image plus petite pour DINOv2 (moins de calcul,
+>      à recalibrer sur les photos d'essai) ;
 >    - **page des résultats** au téléphone : pas encore allégée (tuiles, boutons, réglages) ; à voir avec l'utilisateur ;
 >    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
 >      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre
@@ -206,8 +214,8 @@ scène à quelques minutes, copies retouchées).
    Restent, après le premier essai :
    - **mesures** sur un vrai téléphone : durée, mémoire avec 10 000 photos, carte graphique ou processeur ;
    - ~~**modèles trop lents** (constaté le 02/12/2026 : « un temps fou ») : moteur natif~~ — fait le 03/12 (0.13, ONNX Runtime
-     pour Android sur plusieurs cœurs, ARCHITECTURE § 3.7). Reste : carte graphique ou puce d'IA (NNAPI), à mesurer ;
-   - analyse **écran éteint** (service au premier plan) si elle dure trop longtemps ;
+     pour Android sur plusieurs cœurs, ARCHITECTURE § 3.7). Puce d'IA (NNAPI), XNNPACK et DINOv2 `fp32` essayés par le téléphone lui-même depuis la 0.13.2 ;
+   - ~~analyse **écran éteint** (service au premier plan) si elle dure trop longtemps~~ — fait le 03/12 (0.13.2, ARCHITECTURE § 2.3) ;
    - décodage à taille réduite par Android (`ImageDecoder`) : plus rapide, et lit le **HEIC** ;
    - vidéos en double (§ 6.1), WhatsApp par conversation (§ 6.1) ;
    - publication : fiche du Store (textes, captures), déclaration de la permission photos, test fermé de 14 jours.

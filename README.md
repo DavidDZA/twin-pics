@@ -4,7 +4,7 @@ Retrouver les photos en double et garder la meilleure. Tout se passe **sur l'app
 envoyée sur un serveur. Gratuit, sans publicité, open source. En 6 langues (français, anglais, espagnol, allemand,
 italien, portugais du Brésil), selon l'appareil ou au choix.
 
-**État : appli PC** (version 0.13.1, 03/12/2026) : une appli Windows avec deux fonctions séparées, les **doublons** et les
+**État : appli PC** (version 0.13.2, 03/12/2026) : une appli Windows avec deux fonctions séparées, les **doublons** et les
 **photos inutiles** (floues, ratées, captures d'écran, documents…) d'un ou plusieurs dossiers. Elle les fait trier (garder une photo,
 plusieurs ou aucune) et supprime ce qui doit l'être, après un récapitulatif. Le site web reste là pour essayer (il
 trouve et trie, il ne supprime pas). L'**appli Android** est en essai (pas encore sur le Play Store) : la galerie du téléphone,
@@ -29,7 +29,7 @@ proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
 
 ## Utilisation
 
-1. **Appli PC** : télécharger `Twin.Pics.0.13.1.exe` dans les
+1. **Appli PC** : télécharger `Twin.Pics.0.13.2.exe` dans les
    [*Releases*](https://github.com/DavidDZA/twin-pics/releases/latest). Rien à installer : la première ouverture se
    décompresse (une barre, 10 à 35 s), les suivantes sont immédiates (l'appli reste dans
    `%LOCALAPPDATA%\Twin Pics Portable`). Windows peut afficher « Windows a protégé votre ordinateur » (appli non
@@ -73,10 +73,12 @@ proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
 Android 11 ou plus. « Autoriser l'accès à mes photos », « Analyser n photos » (en haut), et au besoin choisir les
 dossiers de la galerie juste en dessous (tous au départ). La reconnaissance (photos similaires, documents) tourne sur le
 **moteur natif** du téléphone, sur plusieurs cœurs (ONNX Runtime pour Android, depuis la 0.13 ; docs/ARCHITECTURE.md § 3.7) ;
-les résultats disent le temps par photo.
+à la première analyse, le téléphone essaie plusieurs façons de calculer (processeur, XNNPACK, puce d'IA) et garde la plus
+rapide (0.13.2) ; les résultats disent le temps par photo.
 Le tri se fait en duels et en swipe (la grille reste possible), en portrait ou en paysage, avec le plus de place
 possible pour les photos (les actions rares sous « Plus d'actions »). Les photos supprimées vont dans la
-**corbeille du téléphone** (30 jours), après la confirmation d'Android. L'écran reste allumé pendant l'analyse. Comme sur PC,
+**corbeille du téléphone** (30 jours), après la confirmation d'Android. L'analyse continue écran éteint ou dans une autre
+appli (service au premier plan et sa notification, depuis la 0.13.2). Comme sur PC,
 les photos similaires et les documents sont cochés au premier lancement (un modèle à télécharger), décochables. Mise en route :
 [docs/ANDROID.md](docs/ANDROID.md).
 

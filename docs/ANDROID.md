@@ -4,7 +4,7 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 03/12/2026 (version 0.13.1)
+## État au 03/12/2026 (version 0.13.2)
 
 | Étape | État |
 |---|---|
@@ -18,7 +18,9 @@ minutes sur les comptes choisis.
 | 0.13 : moteur natif des modèles (ONNX Runtime pour Android, plusieurs cœurs ; ARCHITECTURE § 3.7), essayé sur le téléphone simulé | fait (03/12) |
 | 0.13.0 essayée sur le téléphone : reconnaissance « toujours lente » (pas encore de chiffres) | constaté (03/12) |
 | 0.13.1 : un seul groupe de cœurs pour les deux modèles, choisi d'après la vitesse des cœurs ; nombre de cœurs dans les résultats ; option plus collée à la liste des dossiers | fait (03/12) |
-| 0.13.1 dans la Play Console, puis relever la ligne des résultats (cœurs, temps par photo de chaque modèle) et le nombre de photos (§ 2) | **à faire** par l'utilisateur (§ 3) |
+| 0.13.1 essayée : 6 cœurs, DINOv2 609 ms et MobileCLIP 453 ms par photo, 69 photos en 35 s ; 18 000 photos sur le téléphone, environ 2 h 30 la première fois | mesuré (03/12) |
+| 0.13.2 : analyse en arrière-plan (écran éteint, autre appli ; notification) ; le téléphone essaie plusieurs façons de calculer les modèles et garde la plus rapide (ARCHITECTURE § 2.3 et § 3.7) | fait (03/12) |
+| 0.13.2 dans la Play Console, avec la **déclaration des services de premier plan** (§ 3), puis : analyse écran éteint, ligne des résultats | **à faire** par l'utilisateur (§ 3) |
 | Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
@@ -68,7 +70,19 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
 qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
-Store, sans nouveau lien. La version est celle de `package.json` (0.13.1 → code 1301) : elle doit augmenter à chaque envoi dans la Play Console.
+Store, sans nouveau lien. La version est celle de `package.json` (0.13.2 → code 1302) : elle doit augmenter à chaque envoi dans la Play Console.
+
+**Depuis la 0.13.2 : déclaration des services de premier plan.** L'analyse en arrière-plan utilise un service au premier
+plan (`AnalysisService`, permissions `FOREGROUND_SERVICE_DATA_SYNC` et `FOREGROUND_SERVICE_MEDIA_PROCESSING`). Pour une
+appli qui vise Android 14 ou plus, la Play Console demande de déclarer chaque type utilisé : *Surveiller et améliorer →
+Contenu de l'appli → Autorisations des services de premier plan*. À cocher : « Traitement multimédia » et
+« Synchronisation des données » (traitement local), avec une description, par exemple : « L'utilisateur lance l'analyse
+de sa galerie (recherche de photos en double, jusqu'à plusieurs heures la première fois). Elle continue écran éteint ;
+une notification montre la progression ; elle s'arrête à la fin ou quand l'utilisateur l'arrête. Aucune donnée ne quitte
+le téléphone. » La Play Console peut demander un **lien vers une vidéo** qui montre la fonction : un enregistrement
+d'écran du téléphone (analyse lancée, notification, écran éteint), publié en « non répertorié » sur YouTube, suffit.
+Sans cette déclaration, la Play Console peut refuser la publication, même en test interne. Sources :
+support.google.com/googleplay/android-developer/answer/13392821, developer.android.com/develop/background-work/services/fgs/declare.
 `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe `twin-pics.aab`.
 Les étapes et les erreurs, signature comprise (taille de la clé décodée, longueur du mot de passe, message de
 jarsigner), se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les
@@ -96,6 +110,14 @@ captures et l'AAB sont dans ses artefacts (connexion requise).
   (`./gradlew testDebugUnitTest`, lancé par le workflow). **Mesuré sur le téléphone simulé** (03/12, mêmes photos) :
   natif 1,1 s (DINOv2) et 0,7 s (MobileCLIP) par photo, page 1,7 s et 2,4 s ; rafale à 86 % des deux côtés. Le workflow
   refait cette comparaison à chaque fois (annotations « Modèles » et « Page (comparaison) »).
+- **Analyse en arrière-plan** (0.13.2, ARCHITECTURE § 2.3) : service au premier plan le temps d'une analyse, verrou
+  partiel (processeur éveillé, écran éteint possible), notification de progression, « Analyse terminée » si l'appli
+  n'est pas à l'écran. Android 15 limite ces services à 6 h par jour. Essayé sur le téléphone simulé à chaque compilation :
+  1 500 photos, appli quittée, écran éteint, veille profonde forcée (annotation « Arrière-plan »).
+- **Le téléphone choisit sa façon de calculer** (0.13.2, ARCHITECTURE § 3.7) : à la première analyse, DINOv2 `q8` et
+  `fp32` (88 Mo de plus, une fois ; effacé s'il n'est pas choisi) et MobileCLIP, chacun avec le processeur seul, XNNPACK
+  et NNAPI (puce d'IA) ; le plus rapide qui donne le même vecteur est gardé. Ce que le téléphone simulé a essayé : annotations
+  « Essais dino » et « Essais clip ». Compter une à deux minutes de plus pour cette première préparation.
 - **Corbeille** : lots de 1 000 par prudence ; la limite exacte d'Android n'a pas été retrouvée dans la documentation.
 - `npx cap sync android` ne touche pas au code natif ; `android/app/src/main/assets/` et `capacitor-cordova-android-plugins/`
   sont regénérés (hors du dépôt).
