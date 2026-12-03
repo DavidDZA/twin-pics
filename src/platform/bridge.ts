@@ -122,6 +122,8 @@ export interface NativeModels {
   load(
     kind: NativeKind,
     onBytes: (loaded: number, total: number, cached: boolean) => void,
+    /** Essais de la première fois (0.13.3) : `done` sur `total` façons de calculer essayées. */
+    onTune?: (done: number, total: number) => void,
   ): Promise<{ threads: number; dtype?: string; engine?: string; report?: string }>;
   embed(kind: NativeKind, data: string, side: number): Promise<{ vector: number[]; ms: number }>;
   release(kind: NativeKind): Promise<void>;

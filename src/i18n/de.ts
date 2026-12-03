@@ -34,6 +34,8 @@ export const de: Dict = {
     analyze: 'Fotos werden analysiert',
     model: 'Modell wird geladen',
     loading: 'Modell wird vorbereitet',
+    tuning: 'Geschwindigkeitstest des Telefons',
+    tuningHelp: 'Nur einmal: Das Telefon sucht seinen schnellsten Weg, Fotos zu erkennen (eine bis einige Minuten).',
     similar: 'Fotos werden erkannt',
     pairs: 'Fotos werden verglichen',
     stop: 'Stoppen',

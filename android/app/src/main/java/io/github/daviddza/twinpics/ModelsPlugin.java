@@ -28,10 +28,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 import org.json.JSONException;
 
 /**
@@ -50,6 +55,8 @@ public class ModelsPlugin extends Plugin {
 
     /** Change quand les façons essayées changent : le téléphone refait alors ses essais. */
     private static final String TUNING = "tuning-1-";
+    /** Journal des essais pas encore finis (`Models.TrialLog`, 0.13.3) ; effacé quand le choix est fait. */
+    private static final String TRIALS = "trials-1-";
 
     private static final class Engine {
         final Models.Spec spec;
@@ -155,12 +162,16 @@ public class ModelsPlugin extends Plugin {
     }
 
     /** Un essai à la fois (les deux modèles se chargent ensemble) : sinon chacun ralentirait les mesures de l'autre. */
-    private static final Object TUNE_LOCK = new Object();
+    private static final ReentrantLock TUNE_LOCK = new ReentrantLock();
 
     private final Map<String, Engine> engines = new ConcurrentHashMap<>();
     private final Map<String, AtomicBoolean> stops = new ConcurrentHashMap<>();
-    /** Téléchargements et préparation : hors du fil des modules de Capacitor (la galerie y répond). */
-    private final ExecutorService loader = Executors.newFixedThreadPool(2);
+    /**
+     * Téléchargements et préparation : hors du fil des modules de Capacitor (la galerie y répond). Un fil par chargement
+     * (0.13.3) : avant, deux fils en tout, et un chargement relancé après « Arrêter » attendait derrière l'ancien, qui
+     * finissait son essai (« Préparation du modèle » sans fin).
+     */
+    private final ExecutorService loader = Executors.newCachedThreadPool();
 
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences("models", Context.MODE_PRIVATE);
@@ -225,78 +236,206 @@ public class ModelsPlugin extends Plugin {
         }
     }
 
+    /** Étape des essais, pour la page (« Essais de vitesse du téléphone : 3 / 9 », 0.13.3). */
+    private void tuneProgress(String kind, int done, int total) {
+        JSObject e = new JSObject();
+        e.put("kind", kind);
+        e.put("step", "tune");
+        e.put("done", done);
+        e.put("total", total);
+        notifyListeners("progress", e);
+    }
+
+    /** Ce qu'un essai a donné : son résultat, la session ouverte (null si échec), le vecteur de l'image d'essai. */
+    private static final class Run {
+        final Models.Trial trial;
+        final Engine engine;
+        final float[] vector;
+
+        Run(Models.Trial trial, Engine engine, float[] vector) {
+            this.trial = trial;
+            this.engine = engine;
+            this.vector = vector;
+        }
+    }
+
+    /**
+     * Un essai : préparer le modèle d'une façon, un passage à vide, 3 calculs chronométrés (temps médian). Au plus
+     * `Models.TRIAL_LIMIT_MS` (0.13.3) : au-delà, il est abandonné (« trop long ») ; le calcul en cours finit à part et
+     * ferme sa session tout seul (on ne peut pas couper ONNX Runtime pendant qu'il prépare un modèle).
+     */
+    private static Run trial(Models.Spec spec, File file, String engine, Map<String, Long> dims, byte[] image, float[] reference) {
+        Object lock = new Object();
+        boolean[] abandoned = { false };
+        Run[] out = { null };
+        ExecutorService one = Executors.newSingleThreadExecutor();
+        Future<?> f = one.submit(() -> {
+            Run r;
+            Engine e = null;
+            try {
+                e = new Engine(spec, file, engine, dims);
+                float[] v = e.embed(image, Models.SIDE);
+                double[] ms = new double[3];
+                for (int i = 0; i < ms.length; i++) {
+                    long t0 = System.nanoTime();
+                    v = e.embed(image, Models.SIDE);
+                    ms[i] = (System.nanoTime() - t0) / 1e6;
+                }
+                Arrays.sort(ms);
+                double cos = reference != null ? Models.cosine(v, reference) : "cpu".equals(engine) ? 1 : 0;
+                r = new Run(new Models.Trial(spec.dtype, engine, ms[1], cos), e, v);
+            } catch (Throwable t) {
+                if (e != null) e.closeNow();
+                r = new Run(new Models.Trial(spec.dtype, engine, Models.FAILED, 0), null, null);
+            }
+            synchronized (lock) {
+                if (abandoned[0]) {
+                    if (r.engine != null) r.engine.closeNow();
+                } else {
+                    out[0] = r;
+                }
+            }
+        });
+        one.shutdown();
+        try {
+            f.get(Models.TRIAL_LIMIT_MS, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | InterruptedException | ExecutionException ignored) {
+            // Trop long (ou fil interrompu) : abandonné, sauf s'il vient juste de finir.
+        }
+        synchronized (lock) {
+            if (out[0] != null) return out[0];
+            abandoned[0] = true;
+        }
+        return new Run(new Models.Trial(spec.dtype, engine, Models.TOO_LONG, 0), null, null);
+    }
+
+    /** Attend la fin des essais d'un autre modèle (ou d'un chargement arrêté qui finit son essai) ; « Arrêter » coupe. */
+    private static void lockTune(AtomicBoolean stop) throws InterruptedException {
+        while (!TUNE_LOCK.tryLock(500, TimeUnit.MILLISECONDS)) {
+            if (stop.get()) throw new IllegalStateException("arrêté");
+        }
+    }
+
+    private Models.TrialLog trialLog(String kind) {
+        return Models.TrialLog.parse(prefs().getString(TRIALS + kind, null));
+    }
+
+    /** Écrit tout de suite (`commit`) : l'appli peut s'arrêter net pendant l'essai qui suit. */
+    private void saveLog(String kind, Models.TrialLog log) {
+        prefs().edit().putString(TRIALS + kind, log.encode()).commit();
+    }
+
     /**
      * Les essais (une fois par téléphone) : chaque version du modèle (`Models.variants`), avec chaque façon de calculer
-     * (`Models.ENGINES`), sur l'image d'essai : 3 calculs chronométrés après un passage à vide, temps médian ; vecteur
-     * comparé à celui du processeur seul (même version). Le meilleur est gardé (`Models.choose`), les autres fermés ; une
-     * version qui n'a pas gagné est effacée du téléphone.
+     * (`Models.ENGINES`), sur l'image d'essai ; vecteur comparé à celui du processeur seul (même version). Le meilleur est
+     * gardé (`Models.choose`) ; une version qui n'a pas gagné est effacée du téléphone.
+     *
+     * 0.13.3 : la page voit l'avancée (`tuneProgress`) ; chaque essai fini est noté (`Models.TrialLog`) : après
+     * « Arrêter » ou une appli fermée, les essais reprennent où ils en étaient ; un essai resté en cours (appli plantée
+     * pendant qu'une puce d'IA préparait le modèle) ou trop long n'est pas refait.
      */
     private Loaded tune(String kind, AtomicBoolean stop) throws Exception {
         Models.Spec[] specs = Models.variants(kind);
         Bytes bytes = new Bytes(kind, specs);
         Map<Models.Spec, File> files = new LinkedHashMap<>();
-        List<Models.Trial> trials = new ArrayList<>();
+        List<Models.Trial> missing = new ArrayList<>();
         for (Models.Spec spec : specs) {
             try {
                 files.put(spec, bytes.download(spec, stop));
             } catch (Exception e) {
                 // Une version de plus introuvable (réseau coupé) : on essaie celles qu'on a.
                 if (stop.get() || files.isEmpty()) throw e;
-                trials.add(new Models.Trial(spec.dtype, "téléchargement", -1, 0));
+                missing.add(new Models.Trial(spec.dtype, "téléchargement", Models.FAILED, 0));
             }
         }
-        synchronized (TUNE_LOCK) {
+        int total = files.size() * Models.ENGINES.length;
+        tuneProgress(kind, 0, total);
+        lockTune(stop);
+        Run best = null;
+        try {
+            Models.TrialLog log = trialLog(kind);
+            log.abandonPending();
+            saveLog(kind, log);
             byte[] image = Models.testImage(Models.SIDE);
-            Models.Trial best = null;
-            Engine bestEngine = null;
-            Map<String, Long> bestDims = null;
-            try {
-                for (Map.Entry<Models.Spec, File> f : files.entrySet()) {
-                    Models.Spec spec = f.getKey();
-                    Map<String, Long> dims = dims(spec, f.getValue());
-                    float[] reference = null;
-                    for (String engine : Models.ENGINES) {
-                        if (stop.get()) throw new IllegalStateException("arrêté");
-                        Engine e = null;
-                        Models.Trial trial;
-                        try {
-                            e = new Engine(spec, f.getValue(), engine, dims);
-                            float[] v = e.embed(image, Models.SIDE);
-                            double[] ms = new double[3];
-                            for (int i = 0; i < ms.length; i++) {
-                                long t0 = System.nanoTime();
-                                v = e.embed(image, Models.SIDE);
-                                ms[i] = (System.nanoTime() - t0) / 1e6;
+            List<Models.Trial> trials = new ArrayList<>();
+            Map<Models.Spec, Map<String, Long>> allDims = new LinkedHashMap<>();
+            int done = 0;
+            for (Map.Entry<Models.Spec, File> f : files.entrySet()) {
+                Models.Spec spec = f.getKey();
+                Map<String, Long> dims = dims(spec, f.getValue());
+                allDims.put(spec, dims);
+                for (String engine : Models.ENGINES) {
+                    if (stop.get()) throw new IllegalStateException("arrêté");
+                    Models.Trial known = log.get(spec.dtype, engine);
+                    if (known == null) {
+                        log.pending = spec.dtype + "/" + engine;
+                        saveLog(kind, log);
+                        Run run = trial(spec, f.getValue(), engine, dims, image, log.references.get(spec.dtype));
+                        known = run.trial;
+                        if ("cpu".equals(engine) && run.vector != null) log.references.put(spec.dtype, run.vector);
+                        log.pending = null;
+                        log.add(known);
+                        saveLog(kind, log);
+                        if (run.engine != null) {
+                            // On garde ouverte la session du meilleur jusqu'ici : pas besoin de la refaire à la fin.
+                            List<Models.Trial> sofar = new ArrayList<>(trials);
+                            sofar.add(known);
+                            if (Models.choose(sofar) == known) {
+                                if (best != null) best.engine.closeNow();
+                                best = run;
+                            } else {
+                                run.engine.closeNow();
                             }
-                            Arrays.sort(ms);
-                            if (reference == null && "cpu".equals(engine)) reference = v;
-                            trial = new Models.Trial(spec.dtype, engine, ms[1], reference == null ? 0 : Models.cosine(v, reference));
-                        } catch (Throwable t) {
-                            trial = new Models.Trial(spec.dtype, engine, -1, 0);
-                        }
-                        trials.add(trial);
-                        if (e != null && Models.better(trial, best)) {
-                            if (bestEngine != null) bestEngine.closeNow();
-                            best = trial;
-                            bestEngine = e;
-                            bestDims = dims;
-                        } else if (e != null) {
-                            e.closeNow();
                         }
                     }
+                    trials.add(known);
+                    tuneProgress(kind, ++done, total);
                 }
-            } catch (Exception e) {
-                if (bestEngine != null) bestEngine.closeNow();
-                throw e;
+                Models.Trial cpu = log.get(spec.dtype, "cpu");
+                if (cpu != null && !cpu.ok()) {
+                    // Le processeur seul n'arrive pas à ouvrir ce fichier : abîmé ? Effacé, il sera retéléchargé et
+                    // réessayé la prochaine fois.
+                    f.getValue().delete();
+                    log.forget(spec.dtype);
+                    saveLog(kind, log);
+                }
             }
-            if (bestEngine == null) throw new IllegalStateException("aucune façon de calculer n'a marché : " + trials);
+            Models.Trial chosen = Models.choose(trials);
+            if (chosen == null) {
+                List<Models.Trial> all = new ArrayList<>(trials);
+                all.addAll(missing);
+                throw new IllegalStateException("aucune façon de calculer n'a marché : " + all);
+            }
+            Models.Spec chosenSpec = Models.spec(kind, chosen.dtype);
+            Engine engine;
+            if (best != null && best.trial == chosen) {
+                engine = best.engine;
+                best = null;
+            } else {
+                // Choisi lors d'essais d'avant un arrêt : sa session est à refaire.
+                if (best != null) {
+                    best.engine.closeNow();
+                    best = null;
+                }
+                engine = new Engine(chosenSpec, files.get(chosenSpec), chosen.engine, allDims.get(chosenSpec));
+            }
             for (Map.Entry<Models.Spec, File> f : files.entrySet()) {
-                if (f.getKey() != bestEngine.spec) f.getValue().delete();
+                if (f.getKey() != chosenSpec) f.getValue().delete();
             }
-            prefs().edit().putString(TUNING + kind, new Models.Choice(best.dtype, best.engine, bestDims).toString()).apply();
+            prefs().edit()
+                .putString(TUNING + kind, new Models.Choice(chosen.dtype, chosen.engine, allDims.get(chosenSpec)).toString())
+                .remove(TRIALS + kind)
+                .apply();
             StringBuilder report = new StringBuilder();
-            for (Models.Trial t : trials) report.append(report.length() > 0 ? " ; " : "").append(t);
-            return new Loaded(bestEngine, report + " → " + best.dtype + "/" + best.engine);
+            List<Models.Trial> all = new ArrayList<>(trials);
+            all.addAll(missing);
+            for (Models.Trial t : all) report.append(report.length() > 0 ? " ; " : "").append(t);
+            return new Loaded(engine, report + " → " + chosen.dtype + "/" + chosen.engine);
+        } catch (Exception e) {
+            if (best != null) best.engine.closeNow();
+            throw e;
+        } finally {
+            TUNE_LOCK.unlock();
         }
     }
 

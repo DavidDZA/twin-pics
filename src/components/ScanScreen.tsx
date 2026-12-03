@@ -30,6 +30,8 @@ export function ScanScreen({ progress, onStop }: { progress: Shown; onStop: () =
         {count}
         {remaining && <span className="muted"> · {remaining}</span>}
       </p>
+      {/* Android, la première fois : le téléphone essaie ses façons de calculer (0.13.3). */}
+      {phase === 'tuning' && <p className="muted small tuning-note">{T.scan.tuningHelp}</p>}
       <button className="secondary" onClick={onStop}>
         {T.scan.stop}
       </button>

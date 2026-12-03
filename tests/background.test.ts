@@ -53,6 +53,8 @@ describe('progressLine : une ligne pour la notification', () => {
     expect(progressLine({ phase: 'model', done: 5_000_000, total: 24_000_000 })).toBe(`${T.scan.model} : ${bytes(5_000_000)} / ${bytes(24_000_000)}`);
     expect(progressLine({ phase: 'listing', done: 0, total: 0 })).toBe(`${T.scan.listing} : 0`);
     expect(progressLine({ phase: 'loading', done: 0, total: 0 })).toBe(`${T.scan.loading}…`);
+    // 0.13.3 : les essais de vitesse du téléphone, la première fois (avant : « 199 Mo / 199 Mo » sans bouger).
+    expect(progressLine({ phase: 'tuning', done: 3, total: 9 })).toBe(`${T.scan.tuning} : 3 / 9`);
     expect(progressLine({ phase: 'pairs', done: 0, total: 10 })).toBe(`${T.scan.pairs}…`);
   });
 });

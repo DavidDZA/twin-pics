@@ -4,7 +4,7 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 03/12/2026 (version 0.13.2)
+## État au 03/12/2026 (version 0.13.3)
 
 | Étape | État |
 |---|---|
@@ -20,7 +20,9 @@ minutes sur les comptes choisis.
 | 0.13.1 : un seul groupe de cœurs pour les deux modèles, choisi d'après la vitesse des cœurs ; nombre de cœurs dans les résultats ; option plus collée à la liste des dossiers | fait (03/12) |
 | 0.13.1 essayée : 6 cœurs, DINOv2 609 ms et MobileCLIP 453 ms par photo, 69 photos en 35 s ; 18 000 photos sur le téléphone, environ 2 h 30 la première fois | mesuré (03/12) |
 | 0.13.2 : analyse en arrière-plan (écran éteint, autre appli ; notification) ; le téléphone essaie plusieurs façons de calculer les modèles et garde la plus rapide (ARCHITECTURE § 2.3 et § 3.7) | fait (03/12) |
-| 0.13.2 dans la Play Console, avec la **déclaration des services de premier plan** (§ 3), puis : analyse écran éteint, ligne des résultats | **à faire** par l'utilisateur (§ 3) |
+| 0.13.2 essayée : DINOv2 438 ms et MobileCLIP 449 ms par photo ; premier départ confus (barre figée à « 199 Mo / 199 Mo » pendant les essais ; après « Arrêter », téléchargement repris de zéro ou « Préparation du modèle » sans fin) | mesuré (03/12) |
+| 0.13.3 : étape « Essais de vitesse du téléphone : n / 9 », téléchargement et essais repris où ils en étaient, essai bloquant écarté (ARCHITECTURE § 3.7) | fait (03/12) |
+| 0.13.3 dans la Play Console, puis : analyse écran éteint (pas encore relevé), premier départ sur un téléphone neuf ou après réinstallation | **à faire** par l'utilisateur (§ 3) |
 | Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
@@ -70,7 +72,7 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
 qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
-Store, sans nouveau lien. La version est celle de `package.json` (0.13.2 → code 1302) : elle doit augmenter à chaque envoi dans la Play Console.
+Store, sans nouveau lien. La version est celle de `package.json` (0.13.3 → code 1303) : elle doit augmenter à chaque envoi dans la Play Console.
 
 **Depuis la 0.13.2 : déclaration des services de premier plan.** L'analyse en arrière-plan utilise un service au premier
 plan (`AnalysisService`, permissions `FOREGROUND_SERVICE_DATA_SYNC` et `FOREGROUND_SERVICE_MEDIA_PROCESSING`). Pour une
@@ -117,7 +119,10 @@ captures et l'AAB sont dans ses artefacts (connexion requise).
 - **Le téléphone choisit sa façon de calculer** (0.13.2, ARCHITECTURE § 3.7) : à la première analyse, DINOv2 `q8` et
   `fp32` (88 Mo de plus, une fois ; effacé s'il n'est pas choisi) et MobileCLIP, chacun avec le processeur seul, XNNPACK
   et NNAPI (puce d'IA) ; le plus rapide qui donne le même vecteur est gardé. Ce que le téléphone simulé a essayé : annotations
-  « Essais dino » et « Essais clip ». Compter une à deux minutes de plus pour cette première préparation.
+  « Essais dino » et « Essais clip ». Compter une à quelques minutes de plus pour cette première préparation, affichée
+  « Essais de vitesse du téléphone : n / 9 » depuis la 0.13.3. Un « Arrêter » au milieu ne perd rien : téléchargement
+  et essais reprennent où ils en étaient ; un essai de plus de 60 s, ou pendant lequel l'appli s'est arrêtée, est
+  écarté (ARCHITECTURE § 3.7). Pour refaire les essais sur le téléphone : effacer les données de l'appli.
 - **Corbeille** : lots de 1 000 par prudence ; la limite exacte d'Android n'a pas été retrouvée dans la documentation.
 - `npx cap sync android` ne touche pas au code natif ; `android/app/src/main/assets/` et `capacitor-cordova-android-plugins/`
   sont regénérés (hors du dépôt).

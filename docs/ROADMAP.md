@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 03/12/2026 (version 0.13.2). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 03/12/2026 (version 0.13.3). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -100,18 +100,26 @@
 > (NNAPI), et garde la plus rapide qui donne le même vecteur (ARCHITECTURE § 3.7). Aussi : « Arrêter » pendant la
 > préparation d'un modèle ne fait plus attendre. Pas fait (proposé en 3e) : les photos récentes en premier.
 >
-> **Reprendre ici** (03/12/2026 ; la 0.13.2 est poussée, exe dans `release/`) :
+> (03/12) 0.13.2 essayée par l'utilisateur : DINOv2 **438 ms** par photo (609 en 0.13.1), MobileCLIP **449 ms** (453).
+> « Toujours pas ultra rapide, mais j'imagine qu'on peut pas mieux » ; premier départ « pas top » : barre figée à « 199 Mo
+> sur 199 Mo », puis après « Arrêter » et relance, téléchargement repris de zéro ou « Préparation du modèle » sans fin.
+> **Version 0.13.3** : étape « Essais de vitesse du téléphone : n / 9 » (avec une phrase d'explication, aussi dans la
+> notification), téléchargement **repris** où il s'était arrêté, essais notés un par un et **repris** après un arrêt,
+> essai de plus de 60 s ou interrompu par un plantage écarté, relance qui n'attend plus derrière l'ancien chargement
+> (ARCHITECTURE § 3.7). Vitesse : pas d'autre idée sûre ; pistes notées en § 5 point 3, « on en reste là pour l'instant ».
+>
+> **Reprendre ici** (03/12/2026 ; la 0.13.3 est poussée, exe dans `release/`) :
 >
 > 0. **Android** :
->    - **par l'utilisateur** : remplir la déclaration des services de premier plan dans la Play Console (ANDROID.md § 3),
->      importer la 0.13.2 (*Tests internes → Créer une version*, AAB `twin-pics-android` de la compilation « Appli
->      Android » de `main`), puis lancer l'analyse de toute la galerie, écran éteint, téléphone en charge ;
->    - **à relever** : l'analyse a-t-elle continué écran éteint (notification, résultats au retour) ; la ligne des
->      résultats (« puce d'IA » ou « n cœurs », les **« n ms par photo »**), à comparer aux 609 / 453 ms de la 0.13.1 ;
->      la première préparation des modèles (essais) prend une à deux minutes de plus ;
->    - encore trop lent ? Pistes : les photos récentes en premier (résultats utiles avant la fin), décodage par Android
->      (`ImageDecoder`, si la lecture des photos devient le frein), une image plus petite pour DINOv2 (moins de calcul,
->      à recalibrer sur les photos d'essai) ;
+>    - **par l'utilisateur** : importer la 0.13.3 (*Tests internes → Créer une version*, AAB `twin-pics-android` de la
+>      compilation « Appli Android » de `main` ; déclaration des services de premier plan si la Play Console la
+>      redemande, ANDROID.md § 3), puis lancer l'analyse de toute la galerie, écran éteint, téléphone en charge ;
+>    - **à relever** : l'analyse a-t-elle continué écran éteint (notification, résultats au retour) ; le premier départ
+>      ne se revoit qu'après avoir effacé les données de l'appli (les essais sont faits, gardés) ;
+>    - vitesse (438 / 449 ms par photo, environ 2 h 15 pour 18 000 photos) : l'utilisateur en reste là pour l'instant.
+>      Pistes si besoin : les photos récentes en premier (résultats utiles avant la fin), une image plus petite pour
+>      DINOv2 (moins de calcul, à recalibrer sur les photos d'essai), plusieurs photos par calcul (gain incertain),
+>      décodage par Android (`ImageDecoder`, si la lecture des photos devient le frein) ;
 >    - **page des résultats** au téléphone : pas encore allégée (tuiles, boutons, réglages) ; à voir avec l'utilisateur ;
 >    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
 >      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre

@@ -36,6 +36,8 @@ export const fr = {
     analyze: 'Analyse des photos',
     model: 'Téléchargement du modèle',
     loading: 'Préparation du modèle',
+    tuning: 'Essais de vitesse du téléphone',
+    tuningHelp: 'Une seule fois : le téléphone cherche sa façon la plus rapide de reconnaître les photos (une à quelques minutes).',
     similar: 'Reconnaissance des photos',
     pairs: 'Comparaison des photos',
     stop: 'Arrêter',

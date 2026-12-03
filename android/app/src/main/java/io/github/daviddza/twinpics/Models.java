@@ -126,7 +126,10 @@ final class Models {
     // essaie une fois chaque façon sur une image d'essai (`ModelsPlugin.tune`) et garde la plus rapide qui donne le même
     // vecteur que le processeur seul (la façon habituelle).
 
-    /** Façons de calculer : processeur seul (ONNX Runtime), XNNPACK, puce d'IA ou graphique (NNAPI). */
+    /**
+     * Façons de calculer : processeur seul (ONNX Runtime), XNNPACK, puce d'IA ou graphique (NNAPI). Le processeur seul
+     * d'abord (référence) ; NNAPI en dernier : le plus long à préparer, et le seul qui puisse bloquer.
+     */
     static final String[] ENGINES = { "cpu", "xnnpack", "nnapi" };
 
     /** Même vecteur, à peu de chose près (NNAPI peut calculer en demi-précision). */
@@ -155,9 +158,25 @@ final class Models {
 
         @Override
         public String toString() {
-            return dtype + "/" + engine + " " + (ms < 0 ? "échec" : Math.round(ms) + " ms" + (cosine < SAME ? " (vecteur différent : " + String.format(java.util.Locale.ROOT, "%.3f", cosine) + ")" : ""));
+            String result;
+            if (ms == BLOCKED) result = "interrompu";
+            else if (ms == TOO_LONG) result = "trop long";
+            else if (ms < 0) result = "échec";
+            else result = Math.round(ms) + " ms" + (cosine < SAME ? " (vecteur différent : " + String.format(java.util.Locale.ROOT, "%.3f", cosine) + ")" : "");
+            return dtype + "/" + engine + " " + result;
         }
     }
+
+    /** Temps d'un essai qui a échoué (erreur), resté en cours quand l'appli s'est arrêtée, ou trop long (`TRIAL_LIMIT_MS`). */
+    static final double FAILED = -1;
+    static final double BLOCKED = -2;
+    static final double TOO_LONG = -3;
+
+    /**
+     * Un essai (préparer le modèle d'une façon, 4 calculs) qui dépasse ce temps est abandonné (0.13.3) : une puce d'IA
+     * peut mettre des minutes à préparer un modèle, ou ne jamais finir. Le calcul continue à part et se libère tout seul.
+     */
+    static final long TRIAL_LIMIT_MS = 60_000;
 
     /**
      * `candidate` remplace `best` : il marche, et il est au moins 10 % plus rapide. Le premier essai (version habituelle,
@@ -362,25 +381,47 @@ final class Models {
      * pas fini, jamais pris pour le modèle. `cancelled` : « Arrêter » pendant le téléchargement.
      */
     static File download(File dir, Spec spec, Progress progress, BooleanSupplier cancelled) throws IOException {
-        File file = new File(dir, spec.file);
+        return download(dir, spec.file, spec.url, progress, cancelled);
+    }
+
+    /**
+     * Depuis la 0.13.3, un téléchargement coupé (« Arrêter », réseau, appli fermée) **reprend où il s'était arrêté** : le
+     * `.part` est gardé, et la suite est demandée au serveur (`Range`). Serveur qui renvoie tout le fichier : on repart de
+     * zéro. Avant, le `.part` était effacé : chaque arrêt faisait tout retélécharger.
+     */
+    static File download(File dir, String name, String url, Progress progress, BooleanSupplier cancelled) throws IOException {
+        File file = new File(dir, name);
         if (file.isFile() && file.length() > 0) {
             progress.on(file.length(), file.length(), true);
             return file;
         }
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("dossier " + dir);
-        File part = new File(dir, spec.file + ".part");
-        HttpURLConnection c = (HttpURLConnection) new URL(spec.url).openConnection();
+        File part = new File(dir, name + ".part");
+        long have = part.isFile() ? part.length() : 0;
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(30_000);
-        c.setReadTimeout(60_000);
+        c.setReadTimeout(30_000);
         c.setInstanceFollowRedirects(true);
+        if (have > 0) c.setRequestProperty("Range", "bytes=" + have + "-");
+        boolean keep = true;
         try {
             int code = c.getResponseCode();
-            if (code != 200) throw new IOException("téléchargement du modèle : HTTP " + code);
-            long total = c.getContentLengthLong();
-            long loaded = 0;
-            long shown = 0;
+            if (have > 0 && code == 416) {
+                // Le morceau gardé ne correspond plus au fichier du serveur : on repart de zéro.
+                c.disconnect();
+                deleteQuietly(part);
+                return download(dir, name, url, progress, cancelled);
+            }
+            boolean resume = have > 0 && code == 206 && rangeStart(c.getHeaderField("Content-Range")) == have;
+            if (code != 200 && !resume) throw new IOException("téléchargement du modèle : HTTP " + code);
+            if (!resume) have = 0;
+            long length = c.getContentLengthLong();
+            long total = length >= 0 ? have + length : -1;
+            long loaded = have;
+            long shown = loaded;
+            progress.on(loaded, total, false);
             byte[] buf = new byte[256 * 1024];
-            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part, resume)) {
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     if (cancelled.getAsBoolean()) throw new CancellationException("arrêté");
@@ -392,16 +433,124 @@ final class Models {
                     }
                 }
             }
-            if (total > 0 && loaded != total) throw new IOException("téléchargement incomplet : " + loaded + " sur " + total);
+            if (total > 0 && loaded > total) {
+                keep = false;
+                throw new IOException("téléchargement trop long : " + loaded + " sur " + total);
+            }
+            if (total > 0 && loaded < total) throw new IOException("téléchargement incomplet : " + loaded + " sur " + total);
             if (!part.renameTo(file)) throw new IOException("renommage de " + part);
             progress.on(loaded, Math.max(total, loaded), false);
             return file;
         } catch (IOException | RuntimeException e) {
-            //noinspection ResultOfMethodCallIgnored
-            part.delete();
+            // Gardé pour reprendre plus tard, sauf s'il est faux.
+            if (!keep) deleteQuietly(part);
             throw e;
         } finally {
             c.disconnect();
+        }
+    }
+
+    /** Premier octet d'une réponse partielle (`Content-Range: bytes 100-999/1000` → 100) ; -1 si illisible. */
+    static long rangeStart(String contentRange) {
+        if (contentRange == null) return -1;
+        String s = contentRange.trim();
+        if (!s.startsWith("bytes ")) return -1;
+        int dash = s.indexOf('-');
+        if (dash < 0) return -1;
+        try {
+            return Long.parseLong(s.substring(6, dash).trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private static void deleteQuietly(File f) {
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    // ── Journal des essais (0.13.3) ─────────────────────────────────────────────────────────────────────────────────
+    //
+    // Les essais de la première fois (`ModelsPlugin.tune`) prennent une à quelques minutes. Chaque essai fini est noté
+    // (préférences du téléphone) : après « Arrêter » ou une appli fermée, les essais reprennent où ils en étaient. Un essai
+    // commencé et jamais fini (appli plantée ou fermée pendant qu'une puce d'IA préparait le modèle) est compté comme un
+    // échec : on ne le refait pas, il pourrait bloquer encore. Sauf le processeur seul (`cpu`) : c'est la référence, il
+    // ne bloque pas, il est refait.
+
+    static final class TrialLog {
+        final java.util.List<Trial> trials = new java.util.ArrayList<>();
+        /** Essai en cours (`q8/nnapi`), null sinon. */
+        String pending;
+        /** Vecteur du processeur seul, par version : la référence des autres essais de cette version. */
+        final java.util.Map<String, float[]> references = new java.util.LinkedHashMap<>();
+
+        Trial get(String dtype, String engine) {
+            for (Trial t : trials) if (t.dtype.equals(dtype) && t.engine.equals(engine)) return t;
+            return null;
+        }
+
+        void add(Trial t) {
+            Trial old = get(t.dtype, t.engine);
+            if (old != null) trials.remove(old);
+            trials.add(t);
+        }
+
+        /** Un essai resté « en cours » : l'appli s'est arrêtée pendant lui. Compté comme un échec (sauf `cpu`). */
+        void abandonPending() {
+            if (pending == null) return;
+            int slash = pending.indexOf('/');
+            if (slash > 0 && !"cpu".equals(pending.substring(slash + 1))) {
+                add(new Trial(pending.substring(0, slash), pending.substring(slash + 1), BLOCKED, 0));
+            }
+            pending = null;
+        }
+
+        /** Une version à refaire entièrement (fichier abîmé, retéléchargé). */
+        void forget(String dtype) {
+            trials.removeIf(t -> t.dtype.equals(dtype));
+            references.remove(dtype);
+        }
+
+        /** Texte gardé dans les préférences ; `parse(encode())` redonne le même journal. */
+        String encode() {
+            StringBuilder s = new StringBuilder("p=").append(pending == null ? "" : pending);
+            for (Trial t : trials) {
+                s.append('\n').append("t=").append(t.dtype).append('/').append(t.engine).append('/')
+                    .append(t.ms).append('/').append(t.cosine);
+            }
+            for (java.util.Map.Entry<String, float[]> r : references.entrySet()) {
+                s.append('\n').append("r=").append(r.getKey()).append('/');
+                float[] v = r.getValue();
+                for (int i = 0; i < v.length; i++) s.append(i > 0 ? "," : "").append(v[i]);
+            }
+            return s.toString();
+        }
+
+        /** Journal illisible ou absent : vide (les essais sont refaits). */
+        static TrialLog parse(String text) {
+            TrialLog log = new TrialLog();
+            if (text == null) return log;
+            try {
+                for (String line : text.split("\n")) {
+                    if (line.startsWith("p=")) {
+                        log.pending = line.length() > 2 ? line.substring(2) : null;
+                    } else if (line.startsWith("t=")) {
+                        String[] p = line.substring(2).split("/");
+                        if (p.length != 4) return new TrialLog();
+                        log.add(new Trial(p[0], p[1], Double.parseDouble(p[2]), Double.parseDouble(p[3])));
+                    } else if (line.startsWith("r=")) {
+                        int slash = line.indexOf('/');
+                        if (slash < 0) return new TrialLog();
+                        String[] nums = line.substring(slash + 1).split(",");
+                        float[] v = new float[nums.length];
+                        for (int i = 0; i < nums.length; i++) v[i] = Float.parseFloat(nums[i]);
+                        log.references.put(line.substring(2, slash), v);
+                    }
+                }
+            } catch (NumberFormatException e) {
+                return new TrialLog();
+            }
+            return log;
         }
     }
 }

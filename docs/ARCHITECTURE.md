@@ -238,7 +238,7 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.13.2 → code 1302). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.13.3 → code 1303). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
@@ -266,7 +266,8 @@ MobileCLIP (photos inutiles, `clip.worker.ts`). Ils reçoivent la même petite v
 3. **Les modèles se chargent** pendant que l'analyse commence, **seulement s'il y a des photos à leur montrer** : la
    version utilisée la dernière fois (meta `models`) suffit à savoir que toutes les photos ont déjà leur vecteur.
    Relancer un dossier déjà vu ne charge donc aucun modèle (1 493 photos : 0,5 s, au lieu de 10 à 20 s de préparation
-   des modèles). Si un modèle n'est pas prêt à la fin de l'analyse, la progression montre son téléchargement, ou
+   des modèles). Si un modèle n'est pas prêt à la fin de l'analyse, la progression montre son téléchargement (jusqu'à
+   sa fin seulement, 0.13.3), les essais de vitesse du téléphone (Android, la première fois, § 3.7), ou
    « Préparation du modèle » s'il est déjà sur l'appareil (`modelCached` regarde le cache de Transformers.js). Jusqu'à la
    0.4, elle disait « Téléchargement » dans les deux cas : les modèles n'étaient pourtant téléchargés qu'une fois.
    **L'analyse n'attend jamais les modèles** (0.12.3) : une petite version ne leur est confiée que s'ils sont prêts et
@@ -472,7 +473,10 @@ page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 
 - **Modèles** : les mêmes fichiers que la page sur le processeur — DINOv2 `q8` (`model_quantized.onnx`, 24 Mo),
   MobileCLIP `fp32` (`vision_model.onnx`, 86 Mo) — téléchargés par Java depuis Hugging Face la première fois, gardés dans
   le dossier de l'appli (`files/models/`, un fichier `.part` tant que ce n'est pas fini). Progression : événements
-  `progress` du module, même barre que dans la page.
+  `progress` du module, même barre que dans la page. **Reprise** (0.13.3, `Models.download`) : un téléchargement coupé
+  (« Arrêter », réseau, appli fermée) garde son `.part` et demande la suite au serveur (en-tête `Range`, réponse 206) ;
+  serveur qui renvoie tout (200) : on repart de zéro ; morceau plus long que le fichier (416) : effacé. Avant, le `.part`
+  était effacé à chaque arrêt. Délai sans données : 30 s (60 s avant).
 - **Vecteurs à part** : `NATIVE_IDS` (`…@q8-natif`, `…@fp32-natif`). Mêmes fichiers, mais la préparation diffère d'un
   pixel (recadrage arrondi, agrandissement) : jamais comparés à ceux de la page. Une galerie déjà reconnue par la 0.12 est
   recalculée une fois.
@@ -525,6 +529,30 @@ page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 
     par exemple « q8/cpu 954 ms ; q8/xnnpack 1020 ms ; q8/nnapi échec ; fp32/cpu 1300 ms ; … → q8/cpu ».
   - **« Arrêter »** pendant la préparation : la page n'attend plus le téléphone (`loadNative`, 0.13.2) ; le téléphone
     finit l'étape en cours puis libère tout. Avant, l'écran attendait la fin de la préparation.
+  - **Premier départ plus clair** (0.13.3, après l'essai de la 0.13.2 par l'utilisateur, 03/12/2026 : « resté figé un
+    moment à 199 Mo sur 199 Mo » ; après « Arrêter » puis relance, « soit ça recommençait le téléchargement, soit ça
+    bloquait sur Préparation du modèle »). Causes : les essais (jusqu'à 9 sessions, dont NNAPI, qui peut mettre des
+    minutes à préparer un modèle) ne montraient rien, la barre restait sur les octets ; un arrêt effaçait le
+    téléchargement en cours et tous les essais déjà faits ; le chargement relancé attendait derrière l'ancien (deux fils
+    en tout pour les chargements). Désormais :
+    - **étape « Essais de vitesse du téléphone : 3 / 9 »** (phase `tuning`, événements `progress` avec `step: 'tune'`),
+      avec la phrase « Une seule fois : le téléphone cherche sa façon la plus rapide… » ; aussi dans la notification. La
+      barre quitte les octets dès que le téléchargement est fini (`showBytes` dans `scan.ts`, aussi pour la page sur PC :
+      « Préparation du modèle » au lieu de « 44 Mo / 44 Mo ») ;
+    - **essais repris** : chaque essai fini est noté dans les préférences (`trials-1-<modèle>`, `Models.TrialLog` :
+      résultats, vecteur de référence du processeur seul, essai en cours) ; une relance ne refait que ceux qui manquent,
+      puis le journal est effacé quand le choix est fait ;
+    - **essai bloquant écarté** : au plus 60 s par essai (`Models.TRIAL_LIMIT_MS`, « trop long »), le calcul abandonné
+      finit à part et ferme sa session ; un essai resté « en cours » (appli plantée ou fermée pendant la préparation par
+      la puce d'IA) compte comme un échec (« interrompu ») et n'est pas refait — sauf le processeur seul, la référence ;
+    - **un fil par chargement** (`loader`) : une relance n'attend plus derrière l'ancien chargement ; elle attend
+      seulement que l'essai en cours de l'ancien finisse (`TUNE_LOCK`, « Arrêter » coupe l'attente) ;
+    - fichier qu'ONNX Runtime n'arrive pas à ouvrir avec le processeur seul : effacé, retéléchargé la fois suivante.
+  - **Mesuré sur le téléphone de l'utilisateur** (0.13.2, 03/12/2026) : DINOv2 **438 ms** par photo (609 en 0.13.1),
+    MobileCLIP **449 ms** (453) ; les essais ont donc trouvé mieux pour DINOv2, rien pour MobileCLIP. La façon choisie
+    n'a pas été relevée (gardée dans la page, `native-tuning-dino`). Pistes restantes, pas faites (gain incertain ou
+    résultats à recalibrer) : une image plus petite pour DINOv2, plusieurs photos par calcul, les photos récentes en
+    premier.
 - Pas encore : décodage par Android (`ImageDecoder` : plus rapide, lirait le HEIC) ; les photos récentes en premier.
 
 ## 4. Tri et suppression
@@ -747,6 +775,16 @@ durées par `Intl` (`bytes`, `duration`).
   arrière-plan** (1 500 photos, appli quittée, écran éteint, veille profonde forcée : la progression de la notification
   avance ; au retour, résultats, plus de service ni de notification) ; avec `E2E_MODELE=1`, chaque façon de calculer
   essayée et une choisie (annotations « Essais dino », « Essais clip »).
+- **0.13.3** (premier départ, § 3.7) : JUnit `ModelsTest.java` — téléchargement **repris** où il s'était arrêté (petit
+  serveur local qui répond à `Range` : seule la suite est demandée, la barre repart du morceau gardé), serveur sans
+  reprise (on repart de zéro), morceau trop long (416 : effacé, tout redemandé), « Arrêter » garde le morceau puis la
+  relance le complète ; début d'une réponse partielle ; **journal des essais** (écrit, relu, essai resté en cours compté
+  « interrompu » sauf le processeur seul, version oubliée, illisible), ordre des façons, limite de temps.
+  `nativeModel.test.ts` — avancée des essais transmise à la page. `background.test.ts` — « Essais de vitesse du
+  téléphone : 3 / 9 » dans la notification. Playwright (fausse galerie) : téléchargement fini, l'écran passe aux essais
+  (« 4 / 12 », phrase d'explication, plus d'octets), notification, puis résultats. Téléphone simulé (`E2E_MODELE=1`) :
+  « Arrêter » après 2 essais, relance : pas de nouveau téléchargement, analyse au bout (annotation « Essais repris »,
+  capture `android-essais.png`).
 - **Mis de côté** (`ignored.test.ts`) : par un bouton, ou par le tri (tout gardé, gardé en partie, nouvelle photo, tris
   différents).
 - **Tri** (`choices.test.ts`) : suggestion seule par défaut, en garder plusieurs ou aucune, groupe trié ou non, choix

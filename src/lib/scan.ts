@@ -31,10 +31,11 @@ import type { NativeKind } from '../platform/bridge';
 import { loadNative } from './nativeModel';
 
 /**
- * `model` : téléchargement des modèles ; `loading` : leur préparation (déjà sur l'appareil) ; `similar` : passage des
- * photos dans les modèles.
+ * `model` : téléchargement des modèles ; `loading` : leur préparation (déjà sur l'appareil) ; `tuning` : la première
+ * fois sur Android, le téléphone essaie ses façons de calculer (0.13.3 ; avant, la barre restait à « 199 Mo / 199 Mo »
+ * pendant ces essais) ; `similar` : passage des photos dans les modèles.
  */
-export type Phase = 'analyze' | 'model' | 'loading' | 'similar' | 'pairs';
+export type Phase = 'analyze' | 'model' | 'loading' | 'tuning' | 'similar' | 'pairs';
 
 export interface Progress {
   phase: Phase;
@@ -225,6 +226,8 @@ interface Slot {
   model: Model | null;
   error?: string;
   bytes: { loaded: number; total: number; cached: boolean };
+  /** Essais de vitesse du téléphone (moteur natif, la première fois). */
+  tune?: { done: number; total: number };
   /** Temps passé dans le modèle et nombre de photos : la vitesse affichée dans les résultats. */
   ms: number;
   count: number;
@@ -261,19 +264,39 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     if (!waitingForModel) return;
     const loaded = slots.reduce((s, x) => s + x.bytes.loaded, 0);
     const total = slots.reduce((s, x) => s + x.bytes.total, 0);
+    const waiting = slots.filter((x) => !x.model && !x.error);
+    if (!waiting.length) return;
+    // Octets seulement pendant un vrai téléchargement : fini (« 199 Mo / 199 Mo »), on passe à l'étape suivante.
+    const downloading = waiting.some((x) => !x.bytes.cached && x.bytes.total > 0 && x.bytes.loaded < x.bytes.total);
+    const tuning = waiting.filter((x) => x.tune);
+    if (downloading) onProgress({ phase: 'model', done: loaded, total });
+    else if (tuning.length)
+      onProgress({ phase: 'tuning', done: tuning.reduce((s, x) => s + x.tune!.done, 0), total: tuning.reduce((s, x) => s + x.tune!.total, 0) });
     // Rien à télécharger : on ne montre pas d'octets, le modèle est seulement relu et préparé.
-    const downloading = slots.some((x) => !x.bytes.cached && x.bytes.total > 0 && !x.model);
-    onProgress(downloading ? { phase: 'model', done: loaded, total } : { phase: 'loading', done: 0, total: 0 });
+    else onProgress({ phase: 'loading', done: 0, total: 0 });
   };
-  const slot = (load: (onBytes: (l: number, t: number, cached: boolean) => void) => Promise<Model>): Slot => {
+  type Load = (onBytes: (l: number, t: number, cached: boolean) => void, onTune: (done: number, total: number) => void) => Promise<Model>;
+  const slot = (load: Load): Slot => {
     const s: Slot = { promise: Promise.resolve(null), model: null, bytes: { loaded: 0, total: 0, cached: false }, ms: 0, count: 0 };
-    s.promise = load((loaded, total, cached) => {
-      s.bytes = { loaded, total, cached };
-      showBytes();
-    }).then(
-      (m) => (s.model = m),
+    s.promise = load(
+      (loaded, total, cached) => {
+        s.bytes = { loaded, total, cached };
+        showBytes();
+      },
+      (done, total) => {
+        s.tune = { done, total };
+        showBytes();
+      },
+    ).then(
+      (m) => {
+        s.model = m;
+        // L'autre modèle attend encore : la progression dit où il en est (pas l'étape de celui qui a fini).
+        showBytes();
+        return m;
+      },
       (err) => {
         s.error = String(err?.message ?? err);
+        showBytes();
         return null;
       },
     );
@@ -295,16 +318,21 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
    * Appli Android : le moteur natif du téléphone (plusieurs cœurs, 0.13), sinon (refusé, en panne) les modèles de la page.
    * `model-device` = `wasm` force la page (tests, dépannage).
    */
-  const nativeFirst = (kind: NativeKind, onBytes: (l: number, t: number, cached: boolean) => void, web: () => Promise<Model>): Promise<Model> => {
+  const nativeFirst = (
+    kind: NativeKind,
+    onBytes: (l: number, t: number, cached: boolean) => void,
+    onTune: (done: number, total: number) => void,
+    web: () => Promise<Model>,
+  ): Promise<Model> => {
     const api = android?.models;
     if (!api || forcedDevice() === 'wasm') return web();
-    return loadNative(api, kind, onBytes, signal).catch((err) => (signal.aborted ? Promise.reject(err) : web()));
+    return loadNative(api, kind, onBytes, signal, onTune).catch((err) => (signal.aborted ? Promise.reject(err) : web()));
   };
   const dino = opts.similar && !dinoReady
-    ? slot((b) => nativeFirst('dino', b, () => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b, signal)))
+    ? slot((b, t) => nativeFirst('dino', b, t, () => loadModel(() => new Worker(new URL('./embed.worker.ts', import.meta.url), { type: 'module' }), embedId, b, signal)))
     : null;
   const clip = opts.junkModel && !clipReady
-    ? slot((b) => nativeFirst('clip', b, () => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b, signal)))
+    ? slot((b, t) => nativeFirst('clip', b, t, () => loadModel(() => new Worker(new URL('./clip.worker.ts', import.meta.url), { type: 'module' }), clipId, b, signal)))
     : null;
   /**
    * Le worker ne connaît que la date EXIF : une photo datée par son nom demande son entrée du modèle d'office. Rien pour

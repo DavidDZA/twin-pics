@@ -9,6 +9,7 @@ export const LABELS: Record<Shown['phase'], string> = {
   analyze: T.scan.analyze,
   model: T.scan.model,
   loading: T.scan.loading,
+  tuning: T.scan.tuning,
   similar: T.scan.similar,
   pairs: T.scan.pairs,
 };

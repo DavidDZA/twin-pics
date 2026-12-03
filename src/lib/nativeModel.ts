@@ -125,12 +125,16 @@ export interface NativeModel {
   engine?: string;
 }
 
-/** Prépare un modèle sur le téléphone (téléchargé la première fois). « Arrêter » coupe le téléchargement. */
+/**
+ * Prépare un modèle sur le téléphone (téléchargé la première fois). « Arrêter » coupe le téléchargement. `onTune` : la
+ * première fois, avancée des essais de vitesse du téléphone (0.13.3).
+ */
 export async function loadNative(
   api: NativeModels,
   kind: NativeKind,
   onBytes: (loaded: number, total: number, cached: boolean) => void,
   signal: AbortSignal,
+  onTune?: (done: number, total: number) => void,
 ): Promise<NativeModel> {
   const stopped = () => new DOMException('Analyse arrêtée', 'AbortError');
   if (signal.aborted) throw stopped();
@@ -144,7 +148,7 @@ export async function loadNative(
     };
   });
   signal.addEventListener('abort', onAbort, { once: true });
-  const loading = api.load(kind, onBytes);
+  const loading = api.load(kind, onBytes, onTune);
   // Chargement fini après « Arrêter » : le modèle est libéré par `release` ; rien à attendre ici.
   loading.catch(() => undefined);
   try {

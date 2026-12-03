@@ -36,7 +36,7 @@ function gallery() {
  * d'une photo ont le même) ; `fail` refuse le chargement (l'appli doit reprendre les modèles de la page).
  */
 /** `chip` : le téléphone a choisi sa puce d'IA (NNAPI) et DINOv2 `fp32` (0.13.2). */
-type FakeModels = 'ok' | 'fail' | 'chip' | 'hang';
+type FakeModels = 'ok' | 'fail' | 'chip' | 'hang' | 'tuning';
 
 async function openPhone(page: Page, access: Fake['access'], answer: Fake['answer'] = 'all', models?: FakeModels) {
   const files = gallery();
@@ -66,12 +66,19 @@ async function openPhone(page: Page, access: Fake['access'], answer: Fake['answe
         openSettings: () => void fake.calls.push('réglages'),
         models: models
           ? {
-              load: async (kind, onBytes) => {
+              load: async (kind, onBytes, onTune) => {
                 fake.calls.push(`modèle ${kind}`);
                 if (models === 'fail') throw new Error('pas de moteur');
                 if (models === 'hang') return new Promise(() => undefined);
                 onBytes(5_000_000, 24_000_000, false);
                 onBytes(24_000_000, 24_000_000, false);
+                if (models === 'tuning') {
+                  // Les essais de vitesse de la première fois : 3 sur 9 pour DINOv2, 1 sur 3 pour MobileCLIP ; finis par le test.
+                  onTune?.(kind === 'dino' ? 3 : 1, kind === 'dino' ? 9 : 3);
+                  const w = window as unknown as { finishTuning?: (() => void)[] };
+                  await new Promise<void>((r) => (w.finishTuning ??= []).push(r));
+                  return { threads: 4 };
+                }
                 if (models === 'chip') return { threads: 4, dtype: kind === 'dino' ? 'fp32' : 'fp32', engine: 'nnapi', report: `fp32/nnapi 50 ms → fp32/nnapi` };
                 return { threads: 4 };
               },
@@ -331,6 +338,22 @@ test('moteur natif : le téléphone a choisi sa puce d’IA et DINOv2 fp32 (0.13
     return [...new Set(rows.map((x) => x.embModel).filter(Boolean))];
   });
   expect(ids).toEqual([expect.stringMatching(/fp32-natif$/)]);
+});
+
+test('moteur natif, première fois : les essais de vitesse se voient, plus de barre figée à 100 % (0.13.3)', async ({ page }) => {
+  await openPhone(page, 'all', 'all', 'tuning');
+  await page.route('https://huggingface.co/**', (route) => route.abort());
+  await page.getByRole('button', { name: /^Analyser/ }).click();
+  // Téléchargement fini (24 Mo / 24 Mo) : l'écran passe aux essais, avec leur avancée (3 + 1 sur 9 + 3).
+  await expect(page.getByRole('heading', { name: 'Essais de vitesse du téléphone…' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.scan .count')).toHaveText(/^4 \/ 12/);
+  await expect(page.getByText('Une seule fois : le téléphone cherche sa façon la plus rapide')).toBeVisible();
+  await expect(page.getByText(/Mo \/ /)).toHaveCount(0);
+  // La notification le dit aussi.
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { fakePhone: Fake }).fakePhone.notified ?? [])).some((x) => x.text === 'Essais de vitesse du téléphone : 4 / 12')).toBe(true);
+  await page.evaluate(() => (window as unknown as { finishTuning: (() => void)[] }).finishTuning.forEach((f) => f()));
+  await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Photos similaires calculées par le téléphone, sur 4 cœurs.')).toBeVisible();
 });
 
 test('analyse arrêtée : le service d’arrière-plan s’arrête, pas de « Analyse terminée »', async ({ page }) => {

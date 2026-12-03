@@ -23,9 +23,10 @@ function fakePhone(opts: { fail?: boolean; failEmbed?: boolean; tuned?: { dtype:
   const calls: string[] = [];
   let finishLoad: () => void = () => undefined;
   const api: NativeModels = {
-    load: (kind, onBytes) => {
+    load: (kind, onBytes, onTune) => {
       calls.push(`load ${kind}`);
       onBytes(10, 100, false);
+      onTune?.(2, 9);
       return new Promise((resolve, reject) => {
         finishLoad = () => (opts.fail ? reject(new Error('pas de réseau')) : resolve({ threads: 4, ...opts.tuned }));
       });
@@ -135,6 +136,15 @@ describe('loadNative', () => {
     } finally {
       Reflect.deleteProperty(globalThis, 'localStorage');
     }
+  });
+
+  it('essais de vitesse du téléphone (0.13.3) : leur avancée arrive à la page', async () => {
+    const phone = fakePhone();
+    const steps: number[][] = [];
+    const p = loadNative(phone.api, 'dino', () => undefined, new AbortController().signal, (done, total) => steps.push([done, total]));
+    phone.finish();
+    await p;
+    expect(steps).toEqual([[2, 9]]);
   });
 
   it('nativeId : un nom par version, jamais celui de la page', () => {

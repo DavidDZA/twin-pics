@@ -210,7 +210,31 @@ test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la 
   await inFrench(page, { 'opt-similar': 'true', 'opt-junk-model': 'true' });
   await page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ }).click();
   // Première fois : téléchargement, puis le téléphone essaie chaque façon de calculer (0.13.2, ModelsPlugin.tune).
+  // 0.13.3 : ces essais se voient (avant, la barre restait figée à « 199 Mo / 199 Mo ») ; « Arrêter » au milieu puis
+  // relancer : ils reprennent où ils en étaient, sans retélécharger (avant : téléchargement repris de zéro, ou
+  // « Préparation du modèle » sans fin ; essai de l'utilisateur, 03/12/2026).
+  const tuningTitle = page.getByRole('heading', { name: 'Essais de vitesse du téléphone…' });
+  const count = page.locator('.scan .count');
+  const doneTrials = async () => Number(/^(\d+)\s*\//.exec((await count.innerText()).trim())?.[1] ?? -1);
+  await expect(tuningTitle).toBeVisible({ timeout: 600_000 });
+  await expect.poll(doneTrials, { timeout: 300_000 }).toBeGreaterThanOrEqual(2);
+  const before = await doneTrials();
+  screenshot('android-essais.png');
+  await page.getByRole('button', { name: 'Arrêter' }).click();
+  const restart = Date.now();
+  await page.getByRole('button', { name: /^Analyser [\d\s]+ photos$/ }).click();
+  // Les titres de l'écran d'analyse, notés au fil de la relance.
+  await page.evaluate(() => {
+    const seen = ((window as unknown as { seenTitles: string[] }).seenTitles = [] as string[]);
+    new MutationObserver(() => {
+      const h = document.querySelector('.scan h2')?.textContent;
+      if (h && seen[seen.length - 1] !== h) seen.push(h);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 600_000 });
+  const titles = await page.evaluate(() => (window as unknown as { seenTitles: string[] }).seenTitles);
+  console.log(`::notice title=Essais repris::${before} essais faits avant « Arrêter » ; relance finie en ${Math.round((Date.now() - restart) / 1000)} s ; écrans : ${titles.join(' → ')}`);
+  expect(titles).not.toContain('Téléchargement du modèle…');
   console.log(`::notice title=Modèles::${await page.locator('.scan-info').innerText()}`);
   for (const kind of ['dino', 'clip']) {
     const tuning = await page.evaluate((k) => localStorage.getItem(`native-tuning-${k}`), kind);

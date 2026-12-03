@@ -23,15 +23,20 @@ interface ModelsPlugin {
   load(o: { kind: NativeKind }): Promise<{ threads: number; dtype?: string; engine?: string; report?: string }>;
   embed(o: { kind: NativeKind; data: string; side: number }): Promise<{ vector: number[]; ms: number }>;
   release(o: { kind: NativeKind }): Promise<void>;
-  addListener(event: 'progress', fn: (e: { kind: NativeKind; loaded: number; total: number; cached: boolean }) => void): Promise<PluginListenerHandle>;
+  addListener(
+    event: 'progress',
+    fn: (e: { kind: NativeKind; loaded: number; total: number; cached: boolean } | { kind: NativeKind; step: 'tune'; done: number; total: number }) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 function nativeModels(): NativeModels {
   const m = registerPlugin<ModelsPlugin>('Models');
   return {
-    load: async (kind, onBytes) => {
+    load: async (kind, onBytes, onTune) => {
       const listener = await m.addListener('progress', (e) => {
-        if (e.kind === kind) onBytes(e.loaded, e.total, e.cached);
+        if (e.kind !== kind) return;
+        if ('step' in e) onTune?.(e.done, e.total);
+        else onBytes(e.loaded, e.total, e.cached);
       });
       try {
         return await m.load({ kind });
