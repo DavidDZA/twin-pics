@@ -150,12 +150,14 @@ test('autorisation, analyse, corbeille du téléphone, bouton Retour, rotation',
   await page.getByRole('button', { name: 'Trier les doublons' }).click();
   const sorter = page.getByRole('dialog', { name: 'Trier les doublons' });
   await expect.poll(() => sorter.locator('img').first().evaluate((i: HTMLImageElement) => i.src.includes('/_photo/') && i.naturalWidth)).toBeTruthy();
+  // Rotation fixée à la main (sans le capteur) ; le téléphone simulé peut mettre plus de 5 s à tourner (échec du 03/12).
+  shell('settings put system accelerometer_rotation 0');
   shell('settings put system user_rotation 1');
-  await expect.poll(() => page.evaluate(() => window.innerWidth > window.innerHeight)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.innerWidth > window.innerHeight), { timeout: 20_000 }).toBe(true);
   screenshot('android-paysage.png');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   shell('settings put system user_rotation 0');
-  await expect.poll(() => page.evaluate(() => window.innerWidth < window.innerHeight)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.innerWidth < window.innerHeight), { timeout: 20_000 }).toBe(true);
   // Bouton Retour : le tri se ferme, l'appli reste.
   shell('input keyevent KEYCODE_BACK');
   await expect(sorter).toHaveCount(0);
