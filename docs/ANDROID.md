@@ -4,7 +4,7 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 03/12/2026 (version 0.13.0)
+## État au 03/12/2026 (version 0.13.1)
 
 | Étape | État |
 |---|---|
@@ -16,7 +16,9 @@ minutes sur les comptes choisis.
 | 0.12.2 essayée le 02/12 (analyse bloquée à 65 photos, photos trop petites dans le tri, nombres pas à jour après une suppression : corrigés en 0.12.3) | fait |
 | 0.12.3 essayée le 02/12 (grille de deux photos côte à côte en portrait, total de la reconnaissance qui grandit, « Analyser » sous les dossiers : corrigés en 0.12.4 ; reconnaissance très lente : expliquée, ARCHITECTURE § 3.6) | fait |
 | 0.13 : moteur natif des modèles (ONNX Runtime pour Android, plusieurs cœurs ; ARCHITECTURE § 3.7), essayé sur le téléphone simulé | fait (03/12) |
-| 0.13.0 dans la Play Console, puis relever le temps par photo des résultats (§ 2) | **à faire** par l'utilisateur (§ 3) |
+| 0.13.0 essayée sur le téléphone : reconnaissance « toujours lente » (pas encore de chiffres) | constaté (03/12) |
+| 0.13.1 : un seul groupe de cœurs pour les deux modèles, choisi d'après la vitesse des cœurs ; nombre de cœurs dans les résultats ; option plus collée à la liste des dossiers | fait (03/12) |
+| 0.13.1 dans la Play Console, puis relever la ligne des résultats (cœurs, temps par photo de chaque modèle) et le nombre de photos (§ 2) | **à faire** par l'utilisateur (§ 3) |
 | Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
@@ -66,7 +68,7 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
 qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
-Store, sans nouveau lien. La version est celle de `package.json` (0.13.0 → code 1300) : elle doit augmenter à chaque envoi dans la Play Console.
+Store, sans nouveau lien. La version est celle de `package.json` (0.13.1 → code 1301) : elle doit augmenter à chaque envoi dans la Play Console.
 `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe `twin-pics.aab`.
 Les étapes et les erreurs, signature comprise (taille de la clé décodée, longueur du mot de passe, message de
 jarsigner), se lisent sans connexion par l'API de GitHub (annotations du workflow) ; l'APK d'essai, les

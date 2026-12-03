@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 03/12/2026 (version 0.13.0). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 03/12/2026 (version 0.13.1). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -87,17 +87,23 @@
 > par la page) et la galerie re-reconnue une fois. Sur le téléphone simulé : reconnaissance environ 2 fois plus rapide
 > (MobileCLIP 3,4 fois, DINOv2 1,5 fois), mêmes résultats.
 >
-> **Reprendre ici** (03/12/2026 ; la 0.13.0 est poussée, exe dans `release/` ; la branche `android` a servi aux essais
-> du moteur natif sur le téléphone simulé, fusionnée dans `main`) :
+> (03/12) **Version 0.13.1**, après l'essai de la 0.13.0 sur le téléphone (« la reconnaissance est toujours lente », sans
+> chiffres) : les deux modèles partagent un seul groupe de cœurs, choisi d'après la vitesse de chaque cœur (cœurs rapides
+> seulement sur un haut de gamme), sans fils qui tournent à vide (ARCHITECTURE § 3.7) ; le nombre de cœurs s'affiche
+> dans les résultats ; un espace entre la liste des dossiers et « Chercher aussi les photos similaires ».
+>
+> **Reprendre ici** (03/12/2026 ; la 0.13.1 est poussée, exe dans `release/`) :
 >
 > 0. **Android** :
->    - **par l'utilisateur** : importer la 0.13.0 dans la Play Console (*Tests internes → Créer une version*, AAB
+>    - **par l'utilisateur** : importer la 0.13.1 dans la Play Console (*Tests internes → Créer une version*, AAB
 >      `twin-pics-android` de la compilation « Appli Android » de `main`), puis la vérifier sur son téléphone : grille de
 >      deux photos, bouton « Analyser » en haut, progression de la reconnaissance ;
->    - **vitesse de la reconnaissance** : relever la ligne des résultats (« calculées par le téléphone, sur plusieurs
->      cœurs » et les **« n ms par photo »** de chaque modèle) et le nombre de photos, la comparer au téléphone simulé
->      (ANDROID.md § 4). Encore trop lent ? Pistes : carte graphique ou puce d'IA (NNAPI), décodage par Android
->      (`ImageDecoder`), ARCHITECTURE § 3.7 ;
+>    - **vitesse de la reconnaissance** : relever la ligne des résultats (« calculées par le téléphone, sur **n cœurs** »
+>      et les **« n ms par photo »** de chaque modèle) et le nombre de photos, la comparer au téléphone simulé
+>      (ANDROID.md § 4). Attention : la première analyse en 0.13 retélécharge les modèles et re-reconnaît toute la
+>      galerie ; la suivante ne reconnaît que les nouvelles photos. Encore trop lent ? Pistes, selon les chiffres :
+>      XNNPACK (module d'ONNX Runtime, rapide pour les convolutions de MobileCLIP), DINOv2 `fp32`, puce d'IA (NNAPI),
+>      décodage par Android (`ImageDecoder`), ARCHITECTURE § 3.7 ;
 >    - **page des résultats** au téléphone : pas encore allégée (tuiles, boutons, réglages) ; à voir avec l'utilisateur ;
 >    - **à éclaircir** (signalé le 02/12, pas toujours reproduit) : « je décoche un dossier, le nombre de photos ne change
 >      pas ». Le code et les tests du choix des dossiers sont justes (`GalleryPicker`, `albums.ts`) : demander quel nombre

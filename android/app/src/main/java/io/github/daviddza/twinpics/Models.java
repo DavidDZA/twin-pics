@@ -120,9 +120,58 @@ final class Models {
         return v;
     }
 
-    /** Fils de calcul par modèle : la moitié des cœurs, 4 au plus (les deux modèles et l'analyse tournent ensemble). */
-    static int threads(int cores) {
-        return Math.max(1, Math.min(4, cores / 2));
+    /** Fils de calcul, au plus : l'analyse des photos (décodage dans la WebView) tourne en même temps. */
+    static final int MAX_THREADS = 6;
+
+    /**
+     * Fils de calcul, partagés par les deux modèles (0.13.1 ; avant : la moitié des cœurs pour chacun, 8 fils sur un
+     * téléphone à 8 cœurs). Un téléphone mélange cœurs rapides et cœurs lents, et ONNX Runtime coupe chaque calcul en
+     * parts égales : le calcul attend le cœur le plus lent qu'il occupe. Avec les k cœurs les plus rapides, il avance donc
+     * à k × (vitesse du k-ième) : on garde le k qui donne le plus (un cœur de plus seulement s'il fait gagner 10 %).
+     * `speeds` : vitesse de chaque cœur (`speeds()`) ; inconnue (0) : tous pareils.
+     */
+    static int threads(long[] speeds) {
+        int n = speeds.length;
+        if (n == 0) return 1;
+        long[] s = speeds.clone();
+        java.util.Arrays.sort(s);
+        boolean unknown = s[0] <= 0;
+        int best = 1;
+        double bestWork = unknown ? 1 : s[n - 1];
+        for (int k = 2; k <= Math.min(n, MAX_THREADS); k++) {
+            double work = unknown ? k : (double) k * s[n - k];
+            if (work > bestWork * 1.1) {
+                best = k;
+                bestWork = work;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Vitesse de chaque cœur, lue dans `cpus` (`/sys/devices/system/cpu`) : `cpu_capacity` (vitesse relative donnée par
+     * Android, 1024 pour le plus rapide), sinon la fréquence maximale ; tout à 0 si un cœur ne la donne pas.
+     */
+    static long[] speeds(File cpus, int cores) {
+        for (String name : new String[] { "cpu_capacity", "cpufreq/cpuinfo_max_freq" }) {
+            long[] s = new long[cores];
+            boolean all = true;
+            for (int i = 0; i < cores && all; i++) {
+                s[i] = readLong(new File(new File(cpus, "cpu" + i), name));
+                all = s[i] > 0;
+            }
+            if (all) return s;
+        }
+        return new long[cores];
+    }
+
+    private static long readLong(File file) {
+        try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(file))) {
+            String line = in.readLine();
+            return line == null ? 0 : Long.parseLong(line.trim());
+        } catch (IOException | NumberFormatException | SecurityException e) {
+            return 0;
+        }
     }
 
     interface Progress {

@@ -344,6 +344,11 @@
   margin-top: 22px;
 }
 
+/* Les options (« Chercher aussi les photos similaires »…) juste en dessous : pas collées à la liste (0.13.1). */
+.albums + .option {
+  margin-top: 16px;
+}
+
 .albums-toggle {
   width: 100%;
   display: flex;

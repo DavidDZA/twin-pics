@@ -96,10 +96,43 @@ public class ModelsTest {
 
     @Test
     public void filsDeCalcul() {
-        assertEquals(4, Models.threads(8));
-        assertEquals(4, Models.threads(12));
-        assertEquals(2, Models.threads(4));
-        assertEquals(1, Models.threads(1));
+        // 1 très rapide, 3 rapides, 4 lents (haut de gamme) : les 4 rapides (4 × 870 contre 8 × 380).
+        assertEquals(4, Models.threads(new long[] { 380, 380, 380, 380, 870, 870, 870, 1024 }));
+        // 2 rapides, 6 lents (milieu de gamme) : les lents comptent (6 × 400 contre 2 × 1024).
+        assertEquals(6, Models.threads(new long[] { 400, 400, 400, 400, 400, 400, 1024, 1024 }));
+        // Fréquences maximales (en kHz) au lieu de cpu_capacity : même raisonnement.
+        assertEquals(4, Models.threads(new long[] { 1800000, 1800000, 1800000, 1800000, 2800000, 2800000, 2800000, 2800000 }));
+        // Tous pareils, ou vitesse inconnue : tous, 6 au plus.
+        assertEquals(4, Models.threads(new long[] { 1024, 1024, 1024, 1024 }));
+        assertEquals(6, Models.threads(new long[8]));
+        assertEquals(1, Models.threads(new long[1]));
+        assertEquals(1, Models.threads(new long[0]));
+        // Un cœur de plus seulement s'il fait gagner 10 % : 3 × 700 = 2 100, à peine plus que 2 × 1 024.
+        assertEquals(2, Models.threads(new long[] { 700, 1024, 1024 }));
+    }
+
+    @Test
+    public void vitesseDesCoeurs() throws Exception {
+        File cpus = Files.createTempDirectory("cpu").toFile();
+        long[] capacity = { 400, 400, 1024 };
+        for (int i = 0; i < 3; i++) {
+            File cpu = new File(cpus, "cpu" + i + "/cpufreq");
+            assertTrue(cpu.mkdirs());
+            write(new File(cpu, "cpuinfo_max_freq"), "2000000\n");
+            write(new File(cpu.getParentFile(), "cpu_capacity"), capacity[i] + "\n");
+        }
+        assertArrayEquals(capacity, Models.speeds(cpus, 3));
+        // Un cœur sans cpu_capacity : les fréquences maximales.
+        assertTrue(new File(cpus, "cpu1/cpu_capacity").delete());
+        assertArrayEquals(new long[] { 2000000, 2000000, 2000000 }, Models.speeds(cpus, 3));
+        // Rien de lisible : inconnu (0).
+        assertArrayEquals(new long[4], Models.speeds(cpus, 4));
+    }
+
+    private static void write(File file, String text) throws Exception {
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(text.getBytes("UTF-8"));
+        }
     }
 
     @Test

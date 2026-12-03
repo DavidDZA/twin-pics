@@ -210,8 +210,8 @@ test('les deux modèles sur le moteur natif du téléphone (0.13), puis dans la 
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 360_000 });
   console.log(`::notice title=Modèles::${await page.locator('.scan-info').innerText()}`);
   // Le moteur natif, pas la page : sinon « par le processeur » (un cœur par modèle).
-  await expect(page.getByText('Photos similaires calculées par le téléphone, sur plusieurs cœurs.')).toBeVisible();
-  await expect(page.getByText('Photos inutiles reconnues par le téléphone, sur plusieurs cœurs.')).toBeVisible();
+  await expect(page.getByText(/Photos similaires calculées par le téléphone, sur \d+ cœurs?\./)).toBeVisible();
+  await expect(page.getByText(/Photos inutiles reconnues par le téléphone, sur \d+ cœurs?\./)).toBeVisible();
   // MobileCLIP bien préparé par le moteur natif : la page de texte est un document, comme dans la page.
   await page.locator('.fn-switch').getByRole('button', { name: /Photos inutiles/ }).click();
   await expect(page.getByTestId('group').filter({ hasText: 'page.jpg' })).toContainText('Document');

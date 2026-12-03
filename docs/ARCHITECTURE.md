@@ -215,7 +215,7 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
 - **Barres d'Android** (plein écran obligatoire depuis Android 15) : marges posées par Capacitor (`SystemBars`, la page
   n'a pas `viewport-fit=cover`). Fond de la fenêtre clair ou sombre comme la page.
 - **Pas de sauvegarde chez Google** (`allowBackup=false`) : la base contient des miniatures.
-- Version de `package.json` (0.13.0 → code 1300). Icône : `npm run icon:android`. Règles de confidentialité :
+- Version de `package.json` (0.13.1 → code 1301). Icône : `npm run icon:android`. Règles de confidentialité :
   `public/confidentialite.html` (6 langues).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
@@ -425,8 +425,8 @@ sur le téléphone simulé (première mesure affichée par la 0.12.4).
 ### 3.7 Moteur natif des modèles (Android, 0.13)
 
 Les deux modèles tournent dans **ONNX Runtime pour Android** (`com.microsoft.onnxruntime:onnxruntime-android`, module
-`ModelsPlugin.java`), hors de la WebView : **plusieurs cœurs par modèle** (la moitié des cœurs, 4 au plus :
-`Models.threads`), code natif au lieu de WebAssembly. Le reste de l'analyse ne change pas.
+`ModelsPlugin.java`), hors de la WebView : **plusieurs cœurs**, code natif au lieu de WebAssembly. Le reste de l'analyse
+ne change pas.
 
 ```
 page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 256 px (squareRgb), base64
@@ -455,7 +455,16 @@ page : lecture, décodage, petite version (analyze.worker.ts) → carré RVB de 
   recalculée une fois.
 - **Sessions** : une par modèle, préparées à chaque analyse qui en a besoin, libérées à la fin (`release`) ; une file par
   modèle (une photo à la fois, calculée sur plusieurs cœurs), fermée seulement après le calcul en cours.
-- **Résultats** : « Photos similaires calculées par le téléphone, sur plusieurs cœurs. » et le temps par photo.
+- **Cœurs** (0.13.1, `ModelsPlugin.environment`, `Models.threads`) : **un seul groupe de fils de calcul pour les deux
+  modèles** (`ThreadingOptions` d'ONNX Runtime, `disablePerSessionThreads`), sans attente active (`setGlobalSpinControl(false)`).
+  En 0.13.0, chaque modèle avait le sien (la moitié des cœurs, 4 au plus) : 8 fils sur un téléphone à 8 cœurs, dont la
+  moitié sur les cœurs lents, et des fils qui tournaient à vide entre deux calculs, au détriment de l'autre modèle.
+  Le nombre de fils vient de la vitesse de chaque cœur (`/sys/devices/system/cpu/cpuN/cpu_capacity`, sinon la fréquence
+  maximale) : ONNX Runtime coupe chaque calcul en parts égales, le calcul attend donc le cœur le plus lent qu'il occupe ;
+  avec les k cœurs les plus rapides, il avance à k × (vitesse du k-ième). On garde le meilleur k (6 au plus, un cœur de
+  plus seulement s'il fait gagner 10 %) : un haut de gamme (1 très rapide, 3 rapides, 4 lents) calcule sur ses 4 cœurs
+  rapides, un milieu de gamme (2 rapides, 6 lents) sur 6 cœurs. Vitesse illisible : tous les cœurs, 6 au plus.
+- **Résultats** : « Photos similaires calculées par le téléphone, sur 4 cœurs. » (le nombre de fils) et le temps par photo.
 - **Mesuré** (03/12/2026, téléphone simulé de GitHub : x86_64, 4 cœurs, 4 Go ; mêmes photos, les deux modèles ensemble,
   `e2e-android`) : moteur natif **1,1 s** par photo pour DINOv2 et **0,7 s** pour MobileCLIP ; page **1,7 s** et **2,4 s**.
   MobileCLIP 3,4 fois plus rapide, DINOv2 1,5 fois, la reconnaissance environ 2 fois (les deux modèles tournent en même
@@ -670,6 +679,10 @@ durées par `Intl` (`bytes`, `duration`).
   retéléchargé ; Playwright (fausse galerie, faux moteur) : les deux modèles calculés par le téléphone, temps par photo,
   aucun téléchargement par la page, modèles libérés ; moteur en panne → modèles de la page ; téléphone simulé
   (`E2E_MODELE=1`) : vrais modèles natifs, la page de texte reconnue « Document », la rafale proposée.
+- **0.13.1** : JUnit `ModelsTest.java` — cœurs choisis d'après leur vitesse (haut de gamme : les 4 rapides ; milieu de
+  gamme : 6 ; tous pareils ou inconnus : tous, 6 au plus ; un cœur de plus seulement s'il fait gagner 10 %), vitesse lue
+  dans `cpu_capacity`, sinon la fréquence maximale, sinon inconnue ; Playwright : nombre de cœurs dans les résultats
+  (« sur 4 cœurs »), espace d'au moins 12 px entre la liste des dossiers et la première option, fermée et ouverte.
 - **Mis de côté** (`ignored.test.ts`) : par un bouton, ou par le tri (tout gardé, gardé en partie, nouvelle photo, tris
   différents).
 - **Tri** (`choices.test.ts`) : suggestion seule par défaut, en garder plusieurs ou aucune, groupe trié ou non, choix

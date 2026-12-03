@@ -72,6 +72,8 @@ export interface ScanResult {
   /** Temps moyen d'un passage dans chaque modèle (ms par photo), pour les photos vues cette fois. */
   similarMs?: number;
   clipMs?: number;
+  /** Moteur natif : nombre de cœurs qui calculent (les mêmes pour les deux modèles, 0.13.1). */
+  nativeThreads?: number;
   seconds: number;
 }
 
@@ -160,6 +162,8 @@ interface Model {
   pool: WorkerPool<EmbedRequest, EmbedMessage>;
   id: string;
   device: ModelDevice;
+  /** Moteur natif : fils de calcul (partagés par les deux modèles). */
+  threads?: number;
 }
 
 /**
@@ -472,6 +476,7 @@ export async function scan(listing: Listing, opts: ScanOptions): Promise<ScanRes
     clipError: clip?.error,
     similarMs: dino?.count ? dino.ms / dino.count : undefined,
     clipMs: clip?.count ? clip.ms / clip.count : undefined,
+    nativeThreads: dino?.model?.threads ?? clip?.model?.threads,
     seconds: (performance.now() - start) / 1000,
   };
 }

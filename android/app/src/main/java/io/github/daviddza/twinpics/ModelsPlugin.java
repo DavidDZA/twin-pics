@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OnnxValue;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtLoggingLevel;
 import ai.onnxruntime.OrtSession;
 import android.util.Base64;
 import com.getcapacitor.JSArray;
@@ -41,11 +42,12 @@ public class ModelsPlugin extends Plugin {
         final int threads;
         final ExecutorService queue = Executors.newSingleThreadExecutor();
 
-        Engine(Models.Spec spec, File file, int threads) throws OrtException {
+        Engine(Models.Spec spec, File file) throws OrtException {
             this.spec = spec;
-            this.threads = threads;
+            this.threads = environment();
             OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-            options.setIntraOpNumThreads(threads);
+            // Les fils de calcul communs aux deux modèles (`environment`).
+            options.disablePerSessionThreads();
             options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
             session = OrtEnvironment.getEnvironment().createSession(file.getPath(), options);
             input = session.getInputNames().iterator().next();
@@ -86,6 +88,29 @@ public class ModelsPlugin extends Plugin {
         }
     }
 
+    private static int sharedThreads;
+
+    /**
+     * ONNX Runtime, une fois pour toute l'appli : un seul groupe de fils de calcul pour les deux modèles (0.13.1), sur
+     * les cœurs choisis par `Models.threads`. Avant, chaque modèle avait le sien (la moitié des cœurs) : sur un téléphone
+     * à 8 cœurs, 8 fils, dont 4 sur les cœurs lents, et des fils qui tournaient à vide en attendant du travail, au
+     * détriment de l'autre modèle. Ici, pas d'attente active (`setGlobalSpinControl(false)`).
+     */
+    private static synchronized int environment() throws OrtException {
+        if (sharedThreads == 0) {
+            int cores = Runtime.getRuntime().availableProcessors();
+            int threads = Models.threads(Models.speeds(new File("/sys/devices/system/cpu"), cores));
+            try (OrtEnvironment.ThreadingOptions options = new OrtEnvironment.ThreadingOptions()) {
+                options.setGlobalIntraOpNumThreads(threads);
+                options.setGlobalInterOpNumThreads(1);
+                options.setGlobalSpinControl(false);
+                OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_WARNING, "twin-pics", options);
+            }
+            sharedThreads = threads;
+        }
+        return sharedThreads;
+    }
+
     private final Map<String, Engine> engines = new ConcurrentHashMap<>();
     private final Map<String, AtomicBoolean> stops = new ConcurrentHashMap<>();
     /** Téléchargements et préparation : hors du fil des modules de Capacitor (la galerie y répond). */
@@ -112,7 +137,7 @@ public class ModelsPlugin extends Plugin {
                     notifyListeners("progress", e);
                 }, stop::get);
                 if (stop.get()) throw new IllegalStateException("arrêté");
-                Engine engine = new Engine(spec, file, Models.threads(Runtime.getRuntime().availableProcessors()));
+                Engine engine = new Engine(spec, file);
                 Engine old = engines.put(kind, engine);
                 if (old != null) old.close();
                 if (stop.get()) {

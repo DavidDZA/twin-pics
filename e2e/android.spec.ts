@@ -134,9 +134,17 @@ test('dossiers : décochés, retenus ; plus rien à analyser', async ({ page }, 
   // « Analyser » au-dessus de la liste des dossiers, fermée ou ouverte (0.12.4).
   const toggle = page.getByRole('button', { name: 'Dossiers : tous (4)' });
   const below = async () => expect((await toggle.boundingBox())!.y).toBeGreaterThan((await total.boundingBox())!.y + (await total.boundingBox())!.height - 1);
+  // La première option (« Chercher aussi les photos similaires ») n'est pas collée à la liste (0.13.1).
+  const option = page.locator('.option').first();
+  const gap = async () => {
+    const box = (await page.locator('.albums').boundingBox())!;
+    expect((await option.boundingBox())!.y - (box.y + box.height)).toBeGreaterThanOrEqual(12);
+  };
   await below();
+  await gap();
   await toggle.click();
   await below();
+  await gap();
   const list = page.getByTestId('albums');
   await expect(list.getByRole('listitem')).toHaveCount(4);
   expect((await list.boundingBox())!.y).toBeGreaterThan((await total.boundingBox())!.y);
@@ -255,8 +263,8 @@ test('moteur natif : les modèles calculés par le téléphone, rien de téléch
   await expect(page.getByRole('checkbox', { name: /photos similaires/ })).toBeChecked();
   await page.getByRole('button', { name: /^Analyser/ }).click();
   await expect(page.getByTestId('analyzed')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText('Photos similaires calculées par le téléphone, sur plusieurs cœurs.')).toBeVisible();
-  await expect(page.getByText('Photos inutiles reconnues par le téléphone, sur plusieurs cœurs.')).toBeVisible();
+  await expect(page.getByText('Photos similaires calculées par le téléphone, sur 4 cœurs.')).toBeVisible();
+  await expect(page.getByText('Photos inutiles reconnues par le téléphone, sur 4 cœurs.')).toBeVisible();
   await expect(page.getByTestId('similar-speed')).toHaveText(/42\sms par photo\./);
   await expect(page.getByTestId('clip-speed')).toHaveText(/42\sms par photo\./);
   expect(web).toEqual([]);
