@@ -1,14 +1,15 @@
 # Twin Pics
 
-Retrouver les photos en double et garder la meilleure. Tout se passe **sur l'appareil** : aucune photo n'est
+Retrouver les photos en double et garder la meilleure ; retrouver ses photos selon **qui est dessus**. Tout se passe **sur l'appareil** : aucune photo n'est
 envoyée sur un serveur. Gratuit, sans publicité, open source. En 6 langues (français, anglais, espagnol, allemand,
 italien, portugais du Brésil), selon l'appareil ou au choix.
 
-**État : appli PC** (version 0.13.3, 03/12/2026) : une appli Windows avec deux fonctions séparées, les **doublons** et les
-**photos inutiles** (floues, ratées, captures d'écran, documents…) d'un ou plusieurs dossiers. Elle les fait trier (garder une photo,
+**État : appli PC** (version 0.14.0, 15/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons** et les
+**photos inutiles** (floues, ratées, captures d'écran, documents…) d'un ou plusieurs dossiers, et de l'autre les **photos par
+personne** (nouveau). Le ménage fait trier (garder une photo,
 plusieurs ou aucune) et supprime ce qui doit l'être, après un récapitulatif. Le site web reste là pour essayer (il
 trouve et trie, il ne supprime pas). L'**appli Android** est en essai (pas encore sur le Play Store) : la galerie du téléphone,
-les mêmes fonctions, suppression dans la corbeille du téléphone. Pas de version Mac ni iPhone.
+les doublons et les photos inutiles, suppression dans la corbeille du téléphone (pas encore les photos par personne). Pas de version Mac ni iPhone.
 
 ## Ce qu'il trouve
 
@@ -27,9 +28,27 @@ Pour chaque groupe de doublons, une **suggestion** : l'originale (pas la copie W
 curseurs règlent les seuils en direct. Un groupe marqué « Pas des doublons » (ou « Pas inutiles ») n'est plus
 proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
 
+## Photos par personne
+
+Bouton **« Voir par personne »** de la page de départ (appli PC et site), à part du ménage :
+
+1. **Analyse** : les visages de toutes les photos (la première fois, un modèle de 261 Mo à télécharger ; environ 1 min 30 pour
+   1 000 photos avec une carte graphique). Les fois suivantes, seulement les nouvelles photos, même après avoir rangé les
+   anciennes dans d'autres dossiers.
+2. **« Qui est-ce ? »** : les visages inconnus, déjà regroupés, **les plus fréquents d'abord**. On donne un nom, ou « Ignorer ».
+   « Voir les n visages » permet de retirer ceux qui se sont glissés là par erreur. Après quelques noms, l'appli reconnaît seule
+   les visages évidents et demande « C'est Lou ? » pour les autres (lunettes, profil, autre âge).
+3. **« Photos »** : un dossier par année, puis les photos mois par mois. On choisit **une ou plusieurs personnes** : seules
+   les photos où elles sont toutes ensemble s'affichent. En plein écran, les visages reconnus sont sous la photo ; un clic
+   dessus corrige (« Ce n'est pas Lou », ou un autre nom).
+
+**Enfants** : leur visage change, ils reviennent donc plusieurs fois dans « Qui est-ce ? », à des âges différents ; on redonne
+le même nom (ou « Oui »). L'appli compare surtout avec les photos de la même époque. Avec l'année de naissance (« Modifier
+Lou… »), l'âge s'affiche sur chaque année.
+
 ## Utilisation
 
-1. **Appli PC** : télécharger `Twin.Pics.0.13.3.exe` dans les
+1. **Appli PC** : télécharger `Twin.Pics.0.14.0.exe` dans les
    [*Releases*](https://github.com/DavidDZA/twin-pics/releases/latest). Rien à installer : la première ouverture se
    décompresse (une barre, 10 à 35 s), les suivantes sont immédiates (l'appli reste dans
    `%LOCALAPPDATA%\Twin Pics Portable`). Windows peut afficher « Windows a protégé votre ordinateur » (appli non
@@ -107,9 +126,10 @@ node tools/inutiles/calibrer.mjs --phrases          # vecteurs des phrases de Mo
 node tools/inutiles/calibrer.mjs [dossier] [nombre] # photos inutiles trouvées dans un dossier (seuils), test-results/
 node tools/inutiles/planche.mjs <raison>            # planche contact des photos retenues par une raison
 node tools/doublons/empreintes.mjs [dossier]        # paires quasi identiques, retenues ou refusées (photos vides)
+node tools/visages/calibrer.mjs [dossier]           # visages regroupés, à vérifier à l'œil → test-results/visages.png
 ```
 
-Stack : Vite, React, TypeScript, Dexie (IndexedDB), exifr, Transformers.js (ONNX Runtime Web), Electron et
+Stack : Vite, React, TypeScript, Dexie (IndexedDB), exifr, Transformers.js et ONNX Runtime Web, Electron et
 electron-builder (appli PC), Capacitor et ONNX Runtime pour Android (appli Android), Vitest, Playwright, JUnit. Toutes les dépendances sont des `devDependencies` : l'interface est
 empaquetée par Vite, l'exe n'embarque aucun `node_modules`.
 
@@ -129,4 +149,5 @@ Fonctionnement détaillé : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Suite 
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Super Bobiz. Modèle DINOv2 (Meta) : licence Apache 2.0.
+[MIT](LICENSE) © 2026 Super Bobiz. Modèles : DINOv2 (Meta) et AuraFace (fal), licence Apache 2.0 ; YuNet
+(OpenCV), licence MIT, livré avec l'appli (`src/models/`).

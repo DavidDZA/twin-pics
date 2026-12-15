@@ -12,7 +12,7 @@ export function ScanScreen({ progress, onStop }: { progress: Shown; onStop: () =
   const { done, total, phase } = progress;
   const ratio = total ? Math.min(1, done / total) : 0;
   let remaining: string | null = null;
-  if ((phase === 'analyze' || phase === 'similar') && done - started.current.done >= 5) {
+  if ((phase === 'analyze' || phase === 'similar' || phase === 'faces') && done - started.current.done >= 5) {
     const elapsed = (performance.now() - started.current.at) / 1000;
     const rate = (done - started.current.done) / elapsed;
     if (rate > 0 && elapsed > 2) remaining = T.scan.remaining(duration((total - done) / rate));

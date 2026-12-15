@@ -98,6 +98,9 @@ export function shortTime(ms: number, locale = LOCALE): string {
   return ms < 1000 ? unit(Math.round(ms), 'millisecond', 0) : unit(ms / 1000, 'second', ms < 10_000 ? 1 : 0);
 }
 
+/** Nom du mois (0 à 11). */
+export const monthName = (month: number) => new Intl.DateTimeFormat(LOCALE, { month: 'long' }).format(new Date(2024, month, 15));
+
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 const dayFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' });
 export const day = (ms: number) => dayFormat.format(ms);

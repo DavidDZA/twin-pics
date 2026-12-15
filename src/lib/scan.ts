@@ -35,7 +35,8 @@ import { loadNative } from './nativeModel';
  * fois sur Android, le téléphone essaie ses façons de calculer (0.13.3 ; avant, la barre restait à « 199 Mo / 199 Mo »
  * pendant ces essais) ; `similar` : passage des photos dans les modèles.
  */
-export type Phase = 'analyze' | 'model' | 'loading' | 'tuning' | 'similar' | 'pairs';
+/** `faces` : recherche des visages (`faceScan.ts`). */
+export type Phase = 'analyze' | 'faces' | 'model' | 'loading' | 'tuning' | 'similar' | 'pairs';
 
 export interface Progress {
   phase: Phase;
@@ -91,7 +92,7 @@ const READS_AT_ONCE = 2;
  */
 const MODEL_QUEUE = 64;
 
-function abortError(): DOMException {
+export function abortError(): DOMException {
   return new DOMException('Analyse arrêtée', 'AbortError');
 }
 
@@ -99,13 +100,13 @@ function abortError(): DOMException {
  * Nombre de workers d'analyse : les cœurs du processeur, moins un pour l'interface (6 au plus ; 3 au plus sur un
  * téléphone, où une photo de 50 Mpx décodée occupe 200 Mo, 2 s'il a 4 Go de mémoire ou moins).
  */
-function poolSize(): number {
+export function poolSize(): number {
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
   return Math.max(1, Math.min(android ? (memory > 4 ? 3 : 2) : 6, cores - 1));
 }
 
-function forcedDevice(): 'auto' | 'wasm' {
+export function forcedDevice(): 'auto' | 'wasm' {
   try {
     return localStorage.getItem(DEVICE_KEY) === 'wasm' ? 'wasm' : 'auto';
   } catch {

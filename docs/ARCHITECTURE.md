@@ -1,6 +1,6 @@
 # Architecture — comment marche Twin Pics
 
-> **À lire en premier par toute nouvelle session de travail.** État au 03/12/2026 (version 0.13 : **moteur natif** des
+> **À lire en premier par toute nouvelle session de travail.** État au 15/12/2026 (version 0.14 : **photos par personne**, § 8 ; version 0.13 : **moteur natif** des
 > modèles sur Android, § 3.7 ; vitesse de la reconnaissance au téléphone, § 3.6 ; version 0.12 : première **appli Android**, § 2.3 ; **doublons et photos inutiles
 > séparés**, § 1 ; appli PC, § 2.1 ; habillage, § 2.2 ; tri et suppression, § 4 ; photos inutiles, § 4.3 ; groupes mis
 > de côté et effacement des choix, § 4.4 ; zoom, § 4.5 ; stats et badges, § 4.6). Ce qui reste à faire est dans
@@ -21,6 +21,10 @@ Une seule interface (React), sous trois formes (`src/platform/`) :
 - **Appli Android** (Capacitor, § 2.3) : la galerie du téléphone à la place des dossiers.
 
 Pas de version Mac ni iPhone (décision du 23/11/2026).
+
+Depuis la 0.14, une seconde fonction à part : les **photos par personne** (§ 8), avec sa propre analyse et son propre écran
+(`People`), ouverte par « Voir par personne » sur la page de départ. Elle partage la liste des dossiers, la visionneuse et les
+miniatures, rien d'autre.
 
 Trois écrans (`App.tsx`), et le bouton « Stats et badges » en haut :
 
@@ -79,13 +83,14 @@ Demandé par l'utilisateur (deux disques, le PC et une clé).
 
 | Élément | Choix |
 |---|---|
-| Front | Vite, React 19, TypeScript ; CSS `src/styles.css` (base, thème clair / sombre selon l'appareil), `src/sort.css` (tri, suppression), `src/junk.css` (swipe), `src/space.css` (deux cartes, stats), `src/theme.css` (habillage, § 2.2) |
+| Front | Vite, React 19, TypeScript ; CSS `src/styles.css` (base, thème clair / sombre selon l'appareil), `src/sort.css` (tri, suppression), `src/junk.css` (swipe), `src/space.css` (deux cartes, stats), `src/people.css` (photos par personne), `src/theme.css` (habillage, § 2.2) |
 | Appli PC | **Electron** 45 (`electron/`, construit par esbuild), exe portable par **electron-builder** (`npm run dist`, workflow `release.yml`) : § 2.1 |
-| Base locale | IndexedDB via **Dexie** (`src/lib/db.ts`), base `twin-pics` : `photos`, `thumbs`, `labels`, `meta`, `marks`, `junkMarks` |
+| Base locale | IndexedDB via **Dexie** (`src/lib/db.ts`), base `twin-pics` : `photos`, `thumbs`, `labels`, `meta`, `marks`, `junkMarks`, et pour les personnes `faces`, `avatars`, `people`, `faceTags` |
 | Lecture des dossiers | Appli PC : le processus principal liste les dossiers (`electron/list.ts`), la page lit chaque photo par `app://twin-pics/_photo/…`. Site : **File System Access API** (`showDirectoryPicker`, Chrome / Edge), sinon champ `webkitdirectory` (`files.ts`) |
 | Analyse | fichiers lus par la page (2 à la fois), analysés dans des workers (`analyze.worker.ts`), un par cœur moins un (6 au plus) ; EXIF par **exifr** |
 | Photos similaires | **Transformers.js** + ONNX Runtime Web, modèle `onnx-community/dinov2-small` : carte graphique (WebGPU, `fp16`, 44 Mo), sinon processeur (WebAssembly, `q8`, 24 Mo) ; appli Android : **ONNX Runtime pour Android** (moteur natif, plusieurs cœurs, § 3.7) |
 | Photos inutiles | règles sur des mesures de qualité (`quality.ts`) ; modèle **MobileCLIP-S1** (`Xenova/mobileclip_s1`, partie image) : carte graphique (`fp16`, 43 Mo), sinon processeur (`fp32`, 86 Mo) ; phrases livrées avec l'appli (`junkPrompts.json`), § 4.3 |
+| Visages | **ONNX Runtime Web** : **YuNet** (processeur, 0,2 Mo, livré) et **AuraFace** (carte graphique, sinon processeur ; 261 Mo, téléchargé), § 8 |
 | Hébergement | Site : **GitHub Pages** (`https://daviddza.github.io/twin-pics/`), déployé à chaque push sur `main`. Appli PC : *Releases* GitHub, une par version de `package.json` |
 | Tests | **Vitest** (`tests/`, Node : empreintes, regroupement, tri, liste et suppression de l'appli PC sur un vrai dossier temporaire, traductions) ; **Playwright** (`e2e/` : le site, Chrome installé, téléphone et PC ; `e2e-pc/` : la vraie appli Electron ou l'exe) |
 
@@ -120,9 +125,15 @@ src/
     pairs.worker.ts    paires candidates (findPairs) hors de l'interface
     imagehash.ts       dHash, Hamming, netteté, cosinus : code pur, testé sous Node
     groups.ts          paires candidates, groupes, suggestion : code pur
+    faceScan.ts        l'analyse des visages de bout en bout ; faces.ts : modèles, messages, nom d'un visage en base (§ 8)
+    faces.worker.ts    visages d'une photo (YuNet), redressés ; faceid.worker.ts : leur vecteur (AuraFace)
+    faceGeometry.ts    lire les sorties de YuNet, redresser un visage (code pur)
+    people.ts          qui est qui : reconnus, inconnus regroupés, propositions (code pur) ; people.worker.ts
+    answers.ts         réponses de l'utilisateur (nommer, ignorer, corriger, réunir) ; album.ts : filtre, années (code pur)
     db.ts model.ts messages.ts
   components/        écrans et briques (Results, Space, GroupCard, Sorter, SwipeSorter, RemoveDialog, Viewer, StatsDialog…) ;
                      scanText.ts : textes de la progression (écran d'analyse, notification)
+                     People (PeopleAsk, PeopleAlbum, WhoBar, PersonDialog, usePeople) : photos par personne
   i18n/              un dictionnaire par langue (fr.ts en référence)
 android/             appli Android (Capacitor) : Gallery.java (MediaStore), GalleryPlugin.java, MainActivity.java ;
                      Models.java + ModelsPlugin.java : moteur natif des modèles (ONNX Runtime pour Android, § 3.7) ;
@@ -132,6 +143,7 @@ scripts/             construction et lancement de l'appli PC, icône (build/icon
 tools/vitesse/       banc de mesure de vitesse (décodage, modèle sur processeur ou carte graphique), § 3.5
 tools/inutiles/      phrases de MobileCLIP et calibrage des photos inutiles sur un dossier, § 4.3
 tools/doublons/      paires quasi identiques d'un dossier, retenues ou refusées, § 3.3
+tools/visages/       visages d'un dossier regroupés, seuils, § 8.3
 ```
 
 ### 2.1 Appli PC (Electron)
@@ -389,6 +401,8 @@ Rafale d'essai (cadrage décalé de 14 %, plus claire, floue) : 0,877.
   `clipModel` (vecteur MobileCLIP et sa version, `clipId(dtype)`).
 - `marks` (version 2 de la base, doublons) et `junkMarks` (version 3, photos inutiles : copiées des `marks` des groupes
   « j… ») : le tri, photo par photo (`key`, `mark` = `keep` / `remove`, `groupId`, date), § 4.
+
+- `faces`, `avatars`, `people`, `faceTags` (version 4) : photos par personne, § 8.4.
 
 ### 3.5 Vitesse (21/11/2026)
 
@@ -838,6 +852,16 @@ sans elles (photos déjà vues complétées).
   fenêtres d'Android se trouvent par `uiautomator` ; « … ne répond pas » est normal sur ce téléphone très chargé.
   `i18n.test.ts` : les règles de confidentialité ont les mêmes points dans les 6 langues.
 
+- **Photos par personne (0.14)** : `people.test.ts` — inconnus regroupés du plus au moins fréquent, jamais deux visages d'une
+  photo ensemble, un nom retrouve les autres visages, doute = question, petit visage flou jamais demandé ; **enfants** (de
+  proche en proche d'une année à l'autre, jamais avant la naissance, deux enfants pareils au même âge) ; liste stable
+  pendant les réponses ; réponses (même nom, retirés, « ce n'est pas », ignorer, réunir, annuler) ; filtre « ensemble »,
+  années et mois, jour lu dans le nom ; photo déplacée ; YuNet et redressement. Playwright (`personnes.spec.ts`, téléphone et
+  PC) : visages posés directement en base (le dossier d'essai est dessiné, et le modèle pèse 261 Mo) — nommer au clavier,
+  « C'est Lou ? », ignorer et remettre, filtre à une et deux personnes, années, correction en plein écran, noms retenus, âge,
+  réunion, oubli annulé ; modèle impossible à télécharger, « Arrêter » pendant son téléchargement. **Pas automatique** : les
+  vrais modèles sur de vrais visages (aucune photo de personne dans le dépôt) ; à refaire à la main avec `tools/visages`.
+
 ## 7. Conventions
 
 Les mêmes que Rank It All : messages de commit et commentaires en français, sobres ; textes de l'interface jamais en
@@ -845,3 +869,71 @@ dur (dictionnaires, 6 langues) ; un mot plutôt qu'une icône seule ; vérifier 
 docs (README, ARCHITECTURE, ROADMAP) et tests livrés avec chaque changement ; push sur `main` une fois vérifié.
 Chaque nouvelle version de l'appli PC : l'exe construit aussi en local dans `release/` (`npm run dist`, demandé par
 l'utilisateur le 23/11), vérifié par `npm run e2e:exe` ; les anciens exe y restent.
+
+## 8. Photos par personne (0.14, 15/12/2026)
+
+Demandé par l'utilisateur : « trier et regarder mes photos en fonction de qui est dessus », avec une identification à la main
+(les visages les plus fréquents d'abord, un nom ou « ignorer »), un filtre par une ou plusieurs personnes **ensemble**, un
+rangement par années, et la gestion des enfants qui grandissent. Appli PC et site ; pas encore Android (ROADMAP).
+
+### 8.1 L'analyse (`faceScan.ts`)
+
+```
+lecture (2 fichiers à la fois) → YuNet + redressement (un worker par cœur) → AuraFace (carte graphique) → base
+```
+
+- **À part** de celle des doublons : qui ne veut que ses photos par personne n'attend pas les doublons, et inversement.
+  L'inconvénient : les photos sont lues une seconde fois si on utilise les deux.
+- **YuNet** voit la photo entière réduite à 640 px ; chaque visage est ensuite **redécoupé dans la photo d'origine**, redressé
+  (yeux, nez et bouche à une place fixe, 112 px) et passé dans **AuraFace** : 512 nombres.
+- La recherche n'attend pas le modèle (téléchargement compris) : jusqu'à 400 photos patientent (`WAITING`).
+- **Nom d'une photo** (`photoStamp`) : nom du fichier, taille et date de modification, **sans ses dossiers**. Une photo rangée
+  ailleurs garde donc ses noms ; la même photo dans deux dossiers n'apparaît qu'une fois (dossier le plus haut). La taille et la
+  date seules ne suffisaient pas : deux copies écrites à la même milliseconde étaient confondues dans les tests, et une archive
+  décompressée peut donner la même date à toutes ses photos.
+- **Nom d'un visage** : `<photo>#<rang>`. Changer la détection change les rangs : les réponses de l'utilisateur seraient perdues.
+  Toute nouvelle version (`FACE_VERSION`) devra les reporter (par la place du visage dans la photo).
+- Date pour le rangement : EXIF, sinon date du nom (§ 3), sinon **jour** lu dans le nom (`nameDay`, WhatsApp compris).
+
+### 8.2 Modèles : pourquoi ceux-là
+
+Les modèles les plus connus (InsightFace, `buffalo_l`) sont réservés à la recherche : exclus pour une appli publiée. Deux
+candidats libres, essayés sur `photos test` (1 493 photos, 763 visages, 2021 à 2024) :
+
+| | AuraFace (retenu) | SFace |
+|---|---|---|
+| Licence, taille | Apache 2.0, 261 Mo | Apache 2.0, 39 Mo |
+| Groupes | une seule personne par groupe dans les grands groupes regardés, lunettes et casquette comprises | mélange les gens dès qu'il y a des lunettes ou un profil |
+| Temps par visage (DirectML) | 17 ms | 3,5 ms |
+
+### 8.3 Qui est qui (`people.ts`)
+
+1. **Confirmés** : nommés par l'utilisateur.
+2. **Reconnus** seuls : ressemblance ≥ `AUTO_MIN` (0,40) et au moins `AUTO_MARGIN` (0,08) de plus que la deuxième personne ; une
+   personne au plus une fois par photo. Seuls les visages **confirmés** servent à attribuer : une erreur n'en entraîne pas d'autres.
+3. **Inconnus** : regroupés (ressemblance moyenne ≥ `GROUP_MIN`, 0,27 ; jamais deux visages d'une même photo). À partir de
+   `ASK_MIN` (0,24) avec une personne connue : « C'est Lou ? ». Là, les visages reconnus seuls comptent aussi.
+
+**Enfants** : une personne a un portrait **par année** (`portraits`), et l'écart d'années coûte (`AGE_COST`, 0,015 par an, 4 ans au
+plus). De proche en proche, 2 ans mène à 3 ans ; deux frères et sœurs semblables au même âge sont départagés par la date.
+Année de naissance facultative : jamais reconnu avant. Études sur le sujet : la ressemblance d'un enfant avec lui-même baisse
+déjà en six mois. D'où le choix de demander plutôt que de deviner. **Pas encore mesuré sur de vraies photos** : `photos test` n'a
+qu'un enfant, sur une seule année (30 photos, bien regroupées).
+
+**« Ignorer »** crée une personne sans nom : ses autres visages sont ignorés aussi ; « Remettre » l'efface.
+
+**Mesuré** (`tools/visages/calibrer.mjs`) : 12 visages nommés pour chacune des 3 personnes fréquentes → 340 des 362 autres
+visages retrouvés, aucun attribué à une autre des trois (dossier de Corse en double compris). Regrouper 20 000 visages prend 39 s (données inventées) : c'est fait une fois par
+ouverture, dans un worker, et les réponses ne font qu'enlever des visages (`Grouper`) ; la liste ne bouge donc pas pendant
+qu'on répond.
+
+### 8.4 Base et réponses
+
+- `faces` (une ligne par photo : date, taille, visages et leurs vecteurs, 2 Ko chacun), `avatars` (vignettes), `people` (nom, année de
+  naissance, ou ignoré), `faceTags` (réponse par visage : `person`, `not`).
+- Une réponse (`answers.ts`) rend un nouvel état ; seule la différence est écrite (`changes`), et « Annuler » remet l'ancien. Le message
+  « Enregistré » attend que l'écriture soit faite. Redonner un nom existant (accents et majuscules ignorés) complète la personne.
+
+### 8.5 Vitesse (PC de l'utilisateur)
+
+1 493 photos en **2 min 13** la première fois, téléchargement du modèle compris (environ 90 ms par photo) ; **1 s** ensuite. Sans carte graphique utilisable (processeur, mesuré sur 69 photos) : environ 1 s par visage.

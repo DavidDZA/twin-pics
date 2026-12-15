@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { T } from '../i18n';
 import { EMBED_SIZE_MB } from '../lib/model';
 import { CLIP_CPU_MB } from '../lib/junk';
+import { FACE_MODEL_MB } from '../lib/faces';
 import type { Folder } from '../lib/folders';
 import { RELEASES_URL, android, desktop } from '../platform';
 import { GalleryPicker } from './GalleryPicker';
@@ -23,10 +24,12 @@ interface Props {
   onPick: () => void;
   onFiles: (files: File[]) => void;
   onAnalyze: () => void;
+  /** Photos par personne (PC et site ; pas encore sur Android). */
+  onPeople?: () => void;
   error?: string;
 }
 
-export function StartScreen({ canPick, gallery, folders, onFolders, similar, onSimilar, junkModel, onJunkModel, onPick, onFiles, onAnalyze, error }: Props) {
+export function StartScreen({ canPick, gallery, folders, onFolders, similar, onSimilar, junkModel, onJunkModel, onPick, onFiles, onAnalyze, onPeople, error }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const pick = canPick ? onPick : () => input.current?.click();
 
@@ -82,6 +85,20 @@ export function StartScreen({ canPick, gallery, folders, onFolders, similar, onS
         </span>
       </label>
       {gallery && <p className="muted small">{T.android.slow}</p>}
+
+      {onPeople && (
+        <section className="start-people" aria-labelledby="start-people">
+          <h2 id="start-people">{T.people.start}</h2>
+          <p className="muted small">{T.people.startHelp(FACE_MODEL_MB)}</p>
+          {folders.length > 0 ? (
+            <button className="primary" onClick={onPeople}>
+              {T.people.open}
+            </button>
+          ) : (
+            <p className="small">{T.people.pickFirst}</p>
+          )}
+        </section>
+      )}
 
       {error && (
         <p className="error" role="alert">

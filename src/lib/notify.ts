@@ -3,6 +3,8 @@ export interface Notice {
   text: string;
   /** Bouton (« Annuler »). */
   action?: { label: string; run: () => void };
+  /** Remplace le message précédent de la même sorte, au lieu de s'empiler dessous. */
+  kind?: string;
 }
 
 type Listener = (n: Notice) => void;

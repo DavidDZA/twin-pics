@@ -37,7 +37,7 @@ describe('traduction', () => {
       'en:stats.names.champion',
       'de:stats.families.scan',
       'de:stats.names.diamond',
-'en:group.suggestion', 'en:group.photos', 'en:sort.duels', 'en:sort.swipe', 'en:junk.reasons.document', 'it:group.reasons.original', ...['en', 'es', 'de', 'it', 'pt'].map((l) => `${l}:viewer.zoom`)]);
+'en:people.album', 'en:group.suggestion', 'en:group.photos', 'en:sort.duels', 'en:sort.swipe', 'en:junk.reasons.document', 'it:group.reasons.original', ...['en', 'es', 'de', 'it', 'pt'].map((l) => `${l}:viewer.zoom`)]);
     const same = [...dict].filter(([key, texts]) => texts[0] === fr.get(key)![0] && /[a-zà-ÿ]{4,}/i.test(texts[0]) && !sameForReal.has(`${lang}:${key}`));
     expect(same.map(([k]) => k)).toEqual([]);
   });

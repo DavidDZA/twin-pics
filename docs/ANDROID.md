@@ -4,7 +4,9 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 03/12/2026 (version 0.13.3)
+## État au 15/12/2026 (version 0.14.0)
+
+La 0.14 (photos par personne) ne change rien sur Android : la fonction n'y est pas encore proposée.
 
 | Étape | État |
 |---|---|

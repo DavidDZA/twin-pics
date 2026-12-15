@@ -16,6 +16,22 @@ const SPACED_NAME = /^()((?:19|20)\d{2})-(\d{2})-(\d{2})[ _](\d{2})[.-](\d{2})[.
 /** Messageries : leurs noms portent la date de l'envoi ou de l'enregistrement, pas celle de la prise de vue. */
 const MESSAGING = /whatsapp|telegram|messenger|signal|snapchat/i;
 
+/** « IMG-20210505-WA0001.jpg », « 2021-05-05.png »… */
+const ANY_DAY = /(?:^|\D)((?:19|20)\d{2})([-_.]?)(\d{2})\2(\d{2})(?!\d)/;
+
+/**
+ * Le jour lu dans le nom (midi), messageries et captures comprises : assez pour ranger une photo par année (photos par
+ * personne), pas pour chercher des doublons.
+ */
+export function nameDay(path: string): number | undefined {
+  const m = ANY_DAY.exec(nameOf(path));
+  if (!m) return undefined;
+  const [year, month, day] = [Number(m[1]), Number(m[3]), Number(m[4])];
+  if (year < 1990 || month < 1 || month > 12 || day < 1 || day > new Date(year, month, 0).getDate()) return undefined;
+  const time = new Date(year, month - 1, day, 12).getTime();
+  return time <= Date.now() + 86_400_000 ? time : undefined;
+}
+
 /** La date (en millisecondes), ou `undefined` si le nom n'en dit pas une, à la seconde. */
 export function nameTime(path: string): number | undefined {
   if (MESSAGING.test(path)) return undefined;

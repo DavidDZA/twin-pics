@@ -7,6 +7,7 @@ export type Shown = Progress | { phase: 'listing'; done: number; total: 0 };
 export const LABELS: Record<Shown['phase'], string> = {
   listing: T.scan.listing,
   analyze: T.scan.analyze,
+  faces: T.scan.faces,
   model: T.scan.model,
   loading: T.scan.loading,
   tuning: T.scan.tuning,

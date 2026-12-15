@@ -12,7 +12,7 @@ export function Toasts() {
     let id = 0;
     return onNotice((n) => {
       const mine = ++id;
-      setList((l) => [...l.slice(-2), { ...n, id: mine }]);
+      setList((l) => [...l.filter((x) => !n.kind || x.kind !== n.kind).slice(-2), { ...n, id: mine }]);
       window.setTimeout(() => setList((l) => l.filter((x) => x.id !== mine)), SHOWN_MS);
     });
   }, []);

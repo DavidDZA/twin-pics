@@ -7,6 +7,7 @@ import './sort.css';
 import './junk.css';
 import './space.css';
 import './theme.css';
+import './people.css';
 import './phone.css';
 
 document.documentElement.lang = LANG;

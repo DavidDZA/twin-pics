@@ -1,0 +1,295 @@
+/* Photos par personne (0.14) : visages à nommer, filtre par personne, dossiers par année. */
+
+.avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--thumb-bg);
+  display: block;
+  flex: none;
+}
+
+.faces,
+.ignored-faces,
+.years {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.group.ask {
+  border-left-color: var(--brand-a);
+}
+
+.group.ask .avatar {
+  width: 76px;
+  height: 76px;
+}
+
+.group.ask p {
+  margin: 4px 0;
+}
+
+.face {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 50%;
+}
+
+.face.out .avatar {
+  outline: 3px solid var(--wrong);
+}
+
+.face-out {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--wrong);
+  color: #fff;
+  font-size: 0.75rem;
+}
+
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.ask-row .spacer,
+.album-bar .spacer,
+.modal-actions .spacer {
+  flex: 1;
+}
+
+.ask-row button.primary,
+.modal-actions button.primary {
+  padding: 8px 16px;
+  font-size: 1rem;
+}
+
+.ask-row.suggestion,
+.note-row {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+}
+
+.note-row {
+  margin: 12px 0;
+}
+
+.ask-row input,
+.field input {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  min-width: 0;
+  width: 240px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.ignored-faces li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 110px;
+}
+
+/* Filtre par personne */
+.people-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+}
+
+.person .avatar {
+  width: 40px;
+  height: 40px;
+}
+
+.person .n {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.person.on {
+  background: var(--brand);
+  border-color: transparent;
+  color: #fff;
+}
+
+.person.on .n {
+  color: inherit;
+}
+
+/* Dossiers par année */
+.album-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 8px 0 12px;
+  font-size: 1.05rem;
+}
+
+.years {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.year {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.year:hover {
+  box-shadow: var(--shadow-lift);
+}
+
+.year strong {
+  font-size: 1.3rem;
+  margin-top: 6px;
+}
+
+.covers {
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: 3px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.covers.one {
+  grid-template: 1fr / 1fr;
+}
+
+.covers > * {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.month h3 {
+  margin: 18px 0 8px;
+}
+
+.month h3::first-letter {
+  text-transform: uppercase;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.photo-grid button {
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: var(--thumb-bg);
+}
+
+.photo-grid img,
+.photo-grid .placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.viewer-bar.who-bar {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.who-bar .ask-row {
+  margin: 0;
+  flex-basis: 100%;
+}
+
+/* Page de départ */
+.start-people {
+  margin: 28px 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.start-people h2 {
+  margin: 0 0 4px;
+}
+
+.start-people p {
+  margin: 0 0 12px;
+}
+
+@media (max-width: 600px) {
+  .photo-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .years {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .group.ask .avatar {
+    width: 60px;
+    height: 60px;
+  }
+
+  .ask-row input {
+    width: 100%;
+  }
+}

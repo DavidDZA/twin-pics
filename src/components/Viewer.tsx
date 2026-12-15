@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { T } from '../i18n';
 import type { Group, PhotoInfo } from '../lib/groups';
@@ -20,6 +20,8 @@ interface Props {
   /** Pendant le tri : le choix de chaque photo, modifiable ici. */
   choice?: Choice;
   onToggle?: (key: string) => void;
+  /** Photos par personne : qui est sur la photo. */
+  extra?: (key: string) => ReactNode;
 }
 
 /**
@@ -30,7 +32,7 @@ interface Props {
  * photo agrandie à la souris ou au doigt. Le zoom reste le même en passant à la photo suivante : pratique pour comparer
  * le même détail sur deux photos presque pareilles.
  */
-export function Viewer({ group, start, photos, files, onClose, choice, onToggle }: Props) {
+export function Viewer({ group, start, photos, files, onClose, choice, onToggle, extra }: Props) {
   const [index, setIndex] = useState(start);
   const [url, setUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState<Zoom>(FIT);
@@ -201,6 +203,7 @@ export function Viewer({ group, start, photos, files, onClose, choice, onToggle 
           </>
         )}
       </div>
+      {extra?.(photo.key)}
       <div className="viewer-bar info-bar">
         <span className="muted small info">
           {folderOf(shortPath(photo.path))} · {photoDetails(photo)}

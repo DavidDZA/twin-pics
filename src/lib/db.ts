@@ -8,12 +8,16 @@
  * - `labels` : les groupes « Pas des doublons » / « Pas inutiles », mis de côté (`ignored.ts`).
  * - `marks` (doublons) et `junkMarks` (photos inutiles) : le tri, photo par photo (« garder » / « supprimer »), retenu
  *   jusqu'à la suppression (`choices.ts`). Deux tables : les deux fonctions ne se mélangent pas.
+ * - `faces` (visages de chaque photo), `avatars` (leurs vignettes), `people` (personnes nommées ou ignorées) et
+ *   `faceTags` (réponses de l'utilisateur, visage par visage) : photos par personne (`people.ts`, version 4).
  * - `meta` : dernier dossier ouvert (son accès, avec la File System Access API), versions des modèles, stats.
  */
 import Dexie, { type Table } from 'dexie';
 import type { Kind, Params } from './groups';
 import type { Mark } from './choices';
 import type { Quality } from './quality';
+import type { PhotoFacesRow } from './faces';
+import type { FaceTag, Person } from './people';
 
 export interface PhotoRow {
   key: string;
@@ -78,6 +82,10 @@ class TwinPicsDB extends Dexie {
   meta!: Table<MetaRow, string>;
   marks!: Table<MarkRow, string>;
   junkMarks!: Table<MarkRow, string>;
+  faces!: Table<PhotoFacesRow, string>;
+  avatars!: Table<{ id: string; blob: Blob }, string>;
+  people!: Table<Person, string>;
+  faceTags!: Table<FaceTag, string>;
 
   constructor() {
     super('twin-pics');
@@ -95,6 +103,8 @@ class TwinPicsDB extends Dexie {
         const rows = await tx.table<MarkRow>('marks').where('groupId').startsWith('j').toArray();
         await tx.table('junkMarks').bulkPut(rows);
       });
+    // Version 4 (appli 0.14) : photos par personne.
+    this.version(4).stores({ faces: '&photo', avatars: '&id', people: '&id', faceTags: '&id, person' });
   }
 }
 

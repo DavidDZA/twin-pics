@@ -1,6 +1,6 @@
 /**
  * Trois écrans : départ (liste des dossiers), analyse (progression), résultats (doublons et photos inutiles, deux
- * fonctions séparées). Stats et badges : bouton en haut. Même interface sur le site, dans l'appli PC et l'appli Android (`platform/`) ; le site ne supprime pas.
+ * fonctions séparées). Photos par personne : sa propre analyse et son propre écran (0.14). Stats et badges : bouton en haut. Même interface sur le site, dans l'appli PC et l'appli Android (`platform/`) ; le site ne supprime pas.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { T, num } from './i18n';
@@ -17,6 +17,8 @@ import { albumsOf } from './lib/albums';
 import { StartScreen } from './components/StartScreen';
 import { ScanScreen } from './components/ScanScreen';
 import { Results } from './components/Results';
+import { People } from './components/People';
+import { FaceModelError, scanFaces, type FaceScanResult } from './lib/faceScan';
 import { Footer } from './components/Footer';
 import { StatsDialog } from './components/StatsDialog';
 import { Toasts } from './components/Toasts';
@@ -33,7 +35,8 @@ interface Scanned {
 type Screen =
   | { name: 'start'; error?: string }
   | { name: 'scan'; progress: Progress | { phase: 'listing'; done: number; total: 0 } }
-  | { name: 'results'; result: ScanResult; scanned: Scanned };
+  | { name: 'results'; result: ScanResult; scanned: Scanned }
+  | { name: 'people'; result: FaceScanResult; scanned: Scanned };
 
 const SIMILAR_KEY = 'opt-similar';
 const JUNK_KEY = 'opt-junk-model';
@@ -74,7 +77,7 @@ function saveFolders(list: Folder[]): void {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'start' });
-  useBack(() => setScreen({ name: 'start' }), screen.name === 'results');
+  useBack(() => setScreen({ name: 'start' }), screen.name === 'results' || screen.name === 'people');
   const [folders, setFoldersState] = useState<Folder[]>([]);
   const [similar, setSimilarState] = useState(() => readOption(SIMILAR_KEY));
   const [junkModel, setJunkModelState] = useState(() => readOption(JUNK_KEY));
@@ -145,7 +148,7 @@ export default function App() {
   };
 
   const run = useCallback(
-    async (list: Folder[]) => {
+    async (list: Folder[], people: boolean) => {
       const controller = new AbortController();
       abort.current = controller;
       const listed = (done: number) => setScreen({ name: 'scan', progress: { phase: 'listing', done, total: 0 } });
@@ -168,11 +171,18 @@ export default function App() {
           listing = mergeListings(lists);
         }
         if (controller.signal.aborted) throw new DOMException('', 'AbortError');
-        const result = await scan(listing, { similar, junkModel, signal: controller.signal, onProgress: (progress) => setScreen({ name: 'scan', progress }) });
+        const onProgress = (progress: Progress) => setScreen({ name: 'scan', progress });
+        if (people) {
+          const found = await scanFaces(listing, { signal: controller.signal, onProgress });
+          setScreen({ name: 'people', result: found, scanned: { names, roots } });
+          return;
+        }
+        const result = await scan(listing, { similar, junkModel, signal: controller.signal, onProgress });
         countScan(result.photos.length, desktop ? roots : names);
         setScreen({ name: 'results', result, scanned: { names, roots } });
       } catch (err) {
         if ((err as Error).name === 'AbortError') setScreen({ name: 'start' });
+        else if (err instanceof FaceModelError) setScreen({ name: 'start', error: T.people.modelError });
         else setScreen({ name: 'start', error: T.scan.failed(String((err as Error).message ?? err)) });
       }
     },
@@ -217,10 +227,10 @@ export default function App() {
     }
   };
 
-  const analyze = async () => {
+  const analyze = async (people = false) => {
     if (android) return analyzeGallery();
     const list = await openFolders();
-    if (list.length) await run(list);
+    if (list.length) await run(list, people);
     else setScreen({ name: 'start', error: T.start.noAccess });
   };
 
@@ -250,7 +260,8 @@ export default function App() {
             onJunkModel={setJunkModel}
             onPick={pickFolder}
             onFiles={(files) => void add([{ kind: 'files', name: files[0].webkitRelativePath.split('/')[0] || files[0].name, files }])}
-            onAnalyze={analyze}
+            onAnalyze={() => void analyze()}
+            onPeople={android ? undefined : () => void analyze(true)}
             error={screen.error}
           />
         )}
@@ -258,9 +269,17 @@ export default function App() {
         {screen.name === 'results' && (
           <Results
             result={screen.result}
-            onRescan={folders.some((f) => f.kind === 'files') ? undefined : analyze}
+            onRescan={folders.some((f) => f.kind === 'files') ? undefined : () => void analyze()}
             onFolders={() => setScreen({ name: 'start' })}
             names={screen.scanned.names}
+            roots={screen.scanned.roots}
+          />
+        )}
+        {screen.name === 'people' && (
+          <People
+            result={screen.result}
+            onRescan={folders.some((f) => f.kind === 'files') ? undefined : () => void analyze(true)}
+            onFolders={() => setScreen({ name: 'start' })}
             roots={screen.scanned.roots}
           />
         )}

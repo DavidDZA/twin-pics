@@ -1,6 +1,6 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 03/12/2026 (version 0.13.3). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
+> État au 15/12/2026 (version 0.14.0). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Réflexions de départ :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
 > Fait (20/11) : **prototype PC** — dossier choisi dans Chrome / Edge, copies exactes, quasi identiques et similaires
@@ -108,10 +108,25 @@
 > essai de plus de 60 s ou interrompu par un plantage écarté, relance qui n'attend plus derrière l'ancien chargement
 > (ARCHITECTURE § 3.7). Vitesse : pas d'autre idée sûre ; pistes notées en § 5 point 3, « on en reste là pour l'instant ».
 >
-> **Reprendre ici** (03/12/2026 ; la 0.13.3 est poussée, exe dans `release/`) :
+> (15/12) **Version 0.14, photos par personne** (ARCHITECTURE § 8), demandée par l'utilisateur (« l'appli devient 2 en 1 ») :
+> visages trouvés et regroupés, « Qui est-ce ? » (les plus fréquents d'abord, un nom ou « Ignorer »), filtre par une ou
+> plusieurs personnes ensemble, dossiers par année, enfants comparés aux photos de la même époque. Appli PC et site.
+>
+> **Reprendre ici** (15/12/2026 ; exe 0.14.0 dans `release/`) :
+>
+> - **Photos par personne**, par l'utilisateur : l'essayer sur de vraies photos de famille, **avec des enfants sur plusieurs
+>   années** (`photos test` n'en a qu'un, sur une année). À relever : combien de fois un même enfant revient dans « Qui
+>   est-ce ? », des « C'est … ? » faux, des photos attribuées à tort (frères et sœurs surtout), la durée sur toute la photothèque.
+>   Les seuils sont dans `people.ts`.
+> - **Ensuite, au choix** :
+>   - **doublons filtrés par personne** (demandé le 15/12, « pas le but premier ») : ne trier que les groupes où se trouvent une
+>     ou plusieurs personnes choisies ;
+>   - **Android** : AuraFace est lourd pour un téléphone ; mesurer d'abord dans le moteur natif (ARCHITECTURE § 3.7) ;
+>   - sauvegarde des noms (exporter, importer) : ils ne sont que dans la base de l'appli ;
+>   - tout effacer d'un coup (visages et noms) ; ouvrir le dossier d'une photo, copier une sélection dans un dossier.
 >
 > 0. **Android** :
->    - **par l'utilisateur** : importer la 0.13.3 (*Tests internes → Créer une version*, AAB `twin-pics-android` de la
+>    - **par l'utilisateur** : importer la 0.14.0 (rien de nouveau sur Android depuis la 0.13.3, *Tests internes → Créer une version*, AAB `twin-pics-android` de la
 >      compilation « Appli Android » de `main` ; déclaration des services de premier plan si la Play Console la
 >      redemande, ANDROID.md § 3), puis lancer l'analyse de toute la galerie, écran éteint, téléphone en charge ;
 >    - **à relever** : l'analyse a-t-elle continué écran éteint (notification, résultats au retour) ; le premier départ
