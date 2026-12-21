@@ -72,9 +72,14 @@ Ces chiffres diront s'il faut un moteur natif pour les modèles (ROADMAP § 5).
 
 ## 3. Chaque nouvelle version
 
-Contrairement à Rank It All (qui affiche le site), l'appli embarque son code : une modification n'arrive sur le téléphone
-qu'avec un nouvel AAB importé dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play
-Store, sans nouveau lien. La version est celle de `package.json` (0.13.3 → code 1303) : elle doit augmenter à chaque envoi dans la Play Console.
+**Depuis la 0.15, rien à faire** : l'appli télécharge l'interface publiée sur le site à chaque push sur `main`
+(ARCHITECTURE § 2.4). La version affichée en bas de page dit laquelle est ouverte.
+
+**Un nouvel AAB seulement si le code natif change** (`android/`, `capacitor.config.json`, version de Capacitor) : l'importer
+dans *Tests internes → Créer une version*. Le téléphone inscrit se met à jour par le Play Store, sans nouveau lien. **Ne
+jamais désinstaller l'appli** : la désinstallation efface l'analyse, le tri et les stats. Si la page a besoin d'une fonction
+Java nouvelle, augmenter `androidShell` dans `package.json`. La version est celle de `package.json` (0.13.3 → code 1303) :
+elle doit augmenter à chaque envoi dans la Play Console.
 
 **Depuis la 0.13.2 : déclaration des services de premier plan.** L'analyse en arrière-plan utilise un service au premier
 plan (`AnalysisService`, permissions `FOREGROUND_SERVICE_DATA_SYNC` et `FOREGROUND_SERVICE_MEDIA_PROCESSING`). Pour une

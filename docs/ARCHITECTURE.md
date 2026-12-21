@@ -255,6 +255,31 @@ Kotlin à ajouter). Mise en route et premier essai : [ANDROID.md](ANDROID.md).
 - **Photo illisible à la lecture** (disparue entre la liste et l'analyse, sur toutes les plateformes) : comptée illisible,
   l'analyse continue, rien n'est retenu en base (`error: 'read'`). Avant, toute l'analyse échouait.
 
+### 2.4 Mise à jour de l'interface Android depuis le site (0.15, 21/12/2026)
+
+Demandée par l'utilisateur : ne plus importer un AAB à chaque modification. L'appli Android est un **lanceur** : pousser
+sur `main` publie le site, et l'appli télécharge ces mêmes fichiers. Un nouvel AAB ne sert que si le code Java change.
+
+- **Même adresse, donc mêmes données** : la page reste à `https://localhost` ; seuls les fichiers servis changent
+  (`setServerPath` de Capacitor). L'analyse, le tri, les réglages et les stats restent. C'est pourquoi l'appli n'ouvre pas
+  le site directement, et n'est pas une TWA : une autre adresse serait repartie d'une base vide (et une TWA n'a ni la
+  galerie, ni la corbeille, ni l'analyse écran éteint).
+- **Publication** : `npm run build` écrit `dist/phone.json` (`scripts/phone-manifest.mjs`) : chaque fichier et son SHA-256,
+  la version, `build` (date du commit) et `shell` (fonctions natives nécessaires, `androidShell` de `package.json`). Les
+  adresses de la page sont relatives (`base: './'`) : les mêmes fichiers pour le site, l'exe et le téléphone.
+- **Téléchargement** (`WebUpdatePlugin.java`) : à l'ouverture et au retour dans l'appli (au plus une fois par minute). Les
+  fichiers inchangés sont copiés du téléphone (le moteur de 27 Mo ne se retélécharge pas) ; un téléchargement coupé
+  reprend. Un fichier qui ne correspond pas à la liste (site en cours de publication) : rien ne change, on réessaie.
+- **Installation** : au lancement suivant, ou tout de suite par « Mettre à jour » (`UpdateNotice`, page de départ).
+- **Retour en arrière** (`WebVersions.java`, code pur, `WebVersionsTest`) : la page confirme qu'elle s'ouvre et lit sa base
+  (`updates.confirm`, `App.tsx`). Sans confirmation au bout de 30 s, ou après deux ouvertures ratées, la version précédente
+  revient, et celle-là n'est plus proposée ; la suivante, si.
+- **`androidShell`** : à augmenter dans `package.json` quand la page a besoin d'une fonction Java nouvelle. L'appli installée
+  ne télécharge alors pas la page, et propose le Play Store ; il faut un nouvel AAB (ANDROID.md § 3).
+- Un AAB plus récent que la version téléchargée la remplace par l'interface qu'il contient.
+- Essai de bout en bout sur le téléphone simulé : `e2e-android/mise-a-jour.spec.ts` (faux site, données comparées avant et
+  après, version cassée). L'appli de débogage ne lit jamais le vrai site.
+
 ## 3. L'analyse (`scan.ts`)
 
 **Chaque photo n'est lue qu'une fois sur le disque** (21/11/2026). La version 0.1 relisait toutes les photos pour le
