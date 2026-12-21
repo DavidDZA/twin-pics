@@ -1,6 +1,6 @@
 # Architecture — comment marche Twin Pics
 
-> **À lire en premier par toute nouvelle session de travail.** État au 21/12/2026 (version 0.16.1). Ce qui reste à faire :
+> **À lire en premier par toute nouvelle session de travail.** État au 21/12/2026 (version 0.16.2). Ce qui reste à faire :
 > [ROADMAP.md](ROADMAP.md) ; les versions passées et pourquoi : [HISTORIQUE.md](HISTORIQUE.md) ; origine du projet :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 

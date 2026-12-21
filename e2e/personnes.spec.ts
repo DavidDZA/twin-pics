@@ -221,13 +221,17 @@ test('« Qui est-ce ? » : un visage en grand, entouré ; ce n’est pas la mêm
   await card.getByRole('button', { name: 'Voir la photo en grand' }).first().click();
   const viewer = page.getByRole('dialog');
   await expect(viewer.locator('.name')).toContainText('1 / 4');
-  // Le cadre tombe sur le visage : de 20 % à 40 % de la photo (posé ainsi en base), au zoom près.
+  // Le cadre entoure la même zone que la vignette : le visage va de 20 % à 40 % de la photo 4:3 (posé ainsi en base) ; un carré
+  // centré, 1,52 fois le visage.
   const spot = viewer.getByTestId('face-spot');
   const img = viewer.locator('.viewer-body img');
   await expect(spot).toBeVisible();
   const [s, i] = [(await spot.boundingBox())!, (await img.boundingBox())!];
-  expect(Math.abs(s.x - (i.x + 0.2 * i.width))).toBeLessThan(4);
-  expect(Math.abs(s.width - 0.2 * i.width)).toBeLessThan(4);
+  const side = 1.52 * 0.2 * i.width;
+  expect(Math.abs(s.width - side)).toBeLessThan(4);
+  expect(Math.abs(s.height - side)).toBeLessThan(4);
+  expect(Math.abs(s.x + s.width / 2 - (i.x + 0.3 * i.width))).toBeLessThan(4);
+  expect(Math.abs(s.y + s.height / 2 - (i.y + 0.3 * i.height))).toBeLessThan(4);
   await page.screenshot({ path: `test-results/visage-en-grand-${info.project.name}.png` });
 
   // Le zoom emporte le cadre avec la photo.

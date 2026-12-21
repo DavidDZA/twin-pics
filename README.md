@@ -4,7 +4,7 @@ Retrouver les photos en double et garder la meilleure ; retrouver ses photos sel
 envoyée sur un serveur. Gratuit, sans publicité, open source. En 6 langues (français, anglais, espagnol, allemand,
 italien, portugais du Brésil), selon l'appareil ou au choix.
 
-**État : appli PC** (version 0.16.1, 21/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons**, les
+**État : appli PC** (version 0.16.2, 21/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons**, les
 **photos inutiles** (floues, ratées, captures d'écran, documents…) et les photos **déjà écartées** qui reviennent (nouveau), d'un ou plusieurs dossiers, et de l'autre les **photos par
 personne**. Le ménage fait trier (garder une photo,
 plusieurs ou aucune) et supprime ce qui doit l'être, après un récapitulatif. Le site web reste là pour essayer (il
@@ -56,7 +56,7 @@ Lou… »), l'âge s'affiche sur chaque année.
 
 ## Utilisation
 
-1. **Appli PC** : télécharger `Twin.Pics.0.16.1.exe` dans les
+1. **Appli PC** : télécharger `Twin.Pics.0.16.2.exe` dans les
    [*Releases*](https://github.com/DavidDZA/twin-pics/releases/latest). Rien à installer : la première ouverture se
    décompresse (une barre, 10 à 35 s), les suivantes sont immédiates (l'appli reste dans
    `%LOCALAPPDATA%\Twin Pics Portable`). Windows peut afficher « Windows a protégé votre ordinateur » (appli non

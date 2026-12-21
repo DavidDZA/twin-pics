@@ -63,7 +63,8 @@ qu'on répond.
 
 Demandé par l'utilisateur : dans « Qui est-ce ? », « pouvoir cliquer sur les images pour les agrandir, pour être sûr de qui c'est ».
 Un clic sur une vignette ouvre la visionneuse sur sa photo, **le visage entouré** (`spot` de `Viewer`, `SpotFrame` : un calque de la
-taille de la photo affichée, avec le même zoom ; le reste de la photo un peu assombri). Sans le cadre, une photo de groupe ne dirait
+taille de la photo affichée, avec le même zoom ; le reste de la photo un peu assombri ; la même zone que la vignette ronde, un carré de 1,52 fois le visage, alors que le cadre du détecteur coupe les cheveux et parfois le
+menton : `spotAround` dans `core/zoom.ts`, 0.16.2). Sans le cadre, une photo de groupe ne dirait
 pas de qui il s'agit. Les flèches passent aux photos des autres visages de la carte (un groupe n'a jamais deux visages d'une même
 photo). En dessous : « Ce n'est pas la même personne » / « Remettre ce visage », comme « Retirer » dans « Voir les n visages » (où le
 clic sur la vignette agrandit aussi, désormais ; avant, il retirait le visage). Le cadre vient de la base (`FaceRow` : `x`, `y`, `w`,

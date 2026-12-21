@@ -59,3 +59,30 @@ export function pinch(z: Zoom, from: [Point, Point], to: [Point, Point]): Zoom {
   const out = zoomAt(z, dist(to) / dist(from), m0.x, m0.y);
   return out.scale === 1 ? FIT : { ...out, x: out.x + m1.x - m0.x, y: out.y + m1.y - m0.y };
 }
+
+/** Un rectangle dans une photo, en fractions de sa largeur et de sa hauteur. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Côté de la vignette ronde d'un visage (« Qui est-ce ? »), en tailles de visage : `faces.worker.ts` découpe un carré de 2 fois le
+ * visage, puis en retire 12 % de chaque côté.
+ */
+export const AVATAR_SPAN = 2 * (1 - 2 * 0.12);
+
+/**
+ * Le cadre montré autour d'un visage en grand : **la même zone que sa vignette ronde** (demandé le 21/12/2026 : le cadre du
+ * détecteur coupait les cheveux, parfois le menton ; « le rond initial est au bon niveau »). Un carré centré sur le visage,
+ * `AVATAR_SPAN` fois son plus grand côté ; sans sortir de la photo. `aspect` : largeur / hauteur de la photo.
+ */
+export function spotAround(s: Rect, aspect: number): Rect {
+  const w = AVATAR_SPAN * Math.max(s.w, s.h / aspect);
+  const h = w * aspect;
+  const x = Math.max(0, s.x + s.w / 2 - w / 2);
+  const y = Math.max(0, s.y + s.h / 2 - h / 2);
+  return { x, y, w: Math.min(1, s.x + s.w / 2 + w / 2) - x, h: Math.min(1, s.y + s.h / 2 + h / 2) - y };
+}

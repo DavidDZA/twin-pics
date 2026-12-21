@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, FIT, pinch, wheelFactor, ZOOM_MAX, zoomAt } from '../src/core/zoom';
+import { AVATAR_SPAN, clampZoom, FIT, pinch, spotAround, wheelFactor, ZOOM_MAX, zoomAt } from '../src/core/zoom';
 
 /** Où tombe à l'écran un point de la photo (compté à partir de son centre, à la taille entière). */
 const onScreen = (z: typeof FIT, x: number, y: number) => ({ x: z.x + x * z.scale, y: z.y + y * z.scale });
@@ -48,5 +48,22 @@ describe('zoom', () => {
     expect(z).toEqual({ scale: 2, x: 0, y: 0 });
     expect(pinch(z, [a, b], [{ x: -30, y: 10 }, { x: 70, y: 10 }])).toEqual({ scale: 2, x: 20, y: 10 });
     expect(pinch(z, [a, b], [{ x: -10, y: 0 }, { x: 10, y: 0 }])).toEqual(FIT);
+  });
+});
+
+describe('cadre d’un visage en grand (0.16.2)', () => {
+  const round = (r: { x: number; y: number; w: number; h: number }) => [r.x, r.y, r.w, r.h].map((v) => Math.round(v * 1000) / 1000);
+
+  it('la même zone que la vignette ronde : un carré centré, 1,52 fois le visage', () => {
+    expect(AVATAR_SPAN).toBeCloseTo(1.52);
+    // Photo carrée, visage de 20 % au centre.
+    expect(round(spotAround({ x: 0.4, y: 0.4, w: 0.2, h: 0.2 }, 1))).toEqual([0.348, 0.348, 0.304, 0.304]);
+    // Photo 4:3 : le carré fait 0,304 de la largeur, donc 0,405 de la hauteur ; il suit le plus grand côté du visage.
+    expect(round(spotAround({ x: 0.4, y: 0.4, w: 0.2, h: 0.2 }, 4 / 3))).toEqual([0.348, 0.297, 0.304, 0.405]);
+    expect(round(spotAround({ x: 0.4, y: 0.4, w: 0.1, h: 0.3 }, 1))).toEqual([0.222, 0.322, 0.456, 0.456]);
+  });
+
+  it('sans sortir de la photo', () => {
+    expect(spotAround({ x: 0, y: 0.05, w: 0.9, h: 0.9 }, 1)).toEqual({ x: 0, y: 0, w: 1, h: 1 });
   });
 });

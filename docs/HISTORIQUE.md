@@ -127,3 +127,5 @@ d'abord hors de l'appli (une autre session y travaillait) et vérifié sur ses v
 
 (21/12) **Version 0.16.1** : dans « Qui est-ce ? », un clic sur un visage montre sa photo en grand, le visage entouré (PERSONNES
 § 8.3.1), demandé par l'utilisateur « pour être sûr de qui c'est ».
+(21/12) **Version 0.16.2** : le cadre du visage en grand entoure la même zone que sa vignette ronde, toute la tête (« on a pas les cheveux dans le
+rectangle », « même le menton parfois », « le rond initial est au bon niveau »).

@@ -1,9 +1,9 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 21/12/2026 (version 0.16.1). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Ce qui est fait, et
+> État au 21/12/2026 (version 0.16.2). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Ce qui est fait, et
 > pourquoi : [HISTORIQUE.md](HISTORIQUE.md). Réflexions de départ : `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
-> **Reprendre ici** (21/12/2026 ; exe 0.16.1 dans `release/`) :
+> **Reprendre ici** (21/12/2026 ; exe 0.16.2 dans `release/`) :
 >
 > - **Déjà écartées ?** (0.16, MENAGE § 4.7), **par l'utilisateur** : analyser `F:\Nos photos` (« Déjà trié », sauf « ! ») et
 >   `F:\Nos sauvergardes de téléphone\David\Photos et vidéos`. Préparé sur ses vraies dates (`DavidDZA\Sauvegarde Telephone\Fonction pour

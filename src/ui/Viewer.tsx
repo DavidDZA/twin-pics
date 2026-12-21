@@ -7,7 +7,7 @@ import type { FoundFile } from '../platform/listing';
 import { folderOf } from '../platform/filetypes';
 import { shortPath } from '../core/display';
 import type { Choice } from '../cleanup/choices';
-import { clampZoom, FIT, pinch, wheelFactor, ZOOM_CLOSE, ZOOM_STEP, zoomAt, type Zoom } from '../core/zoom';
+import { clampZoom, FIT, spotAround, pinch, wheelFactor, ZOOM_CLOSE, ZOOM_STEP, zoomAt, type Zoom } from '../core/zoom';
 import { addStats } from '../core/statsStore';
 import { useBack } from '../core/back';
 import { photoDetails } from './photoText';
@@ -245,8 +245,9 @@ export function Viewer({ group, start, photos, files, onClose, choice, onToggle,
 }
 
 /** Le visage entouré : un calque de la taille de la photo, posé dessus, avec le même zoom. */
-function SpotFrame({ spot, size, zoom }: { spot: FaceSpot; size: { width: number; height: number }; zoom: Zoom }) {
+function SpotFrame({ spot: face, size, zoom }: { spot: FaceSpot; size: { width: number; height: number }; zoom: Zoom }) {
   const pct = (v: number) => `${v * 100}%`;
+  const spot = spotAround(face, size.width / size.height);
   return (
     <div
       className="spot-layer"
