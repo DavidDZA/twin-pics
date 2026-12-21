@@ -64,6 +64,7 @@ export function useAnalysis(folders: FoldersState, gallery: GalleryState, option
     try {
       const source = folderSource ? await folderSource.read(open, (n) => onProgress(listing(n)), signal) : await gallery.read();
       if (signal.aborted) throw abortError();
+      source.sorted = folders.sortedOf(open);
       if (people) {
         setScreen({ name: 'people', result: await scanFaces(source.listing, { signal, onProgress }), source });
         return;

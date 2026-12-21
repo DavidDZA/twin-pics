@@ -1,6 +1,6 @@
 # Architecture — comment marche Twin Pics
 
-> **À lire en premier par toute nouvelle session de travail.** État au 21/12/2026 (version 0.15.1). Ce qui reste à faire :
+> **À lire en premier par toute nouvelle session de travail.** État au 21/12/2026 (version 0.16.0). Ce qui reste à faire :
 > [ROADMAP.md](ROADMAP.md) ; les versions passées et pourquoi : [HISTORIQUE.md](HISTORIQUE.md) ; origine du projet :
 > `DavidDZA\IDEES-APPLIS.md`, idée 1.
 
@@ -11,7 +11,7 @@ Les paragraphes gardent leur numéro, cité dans le code et les autres documents
 | 1 | L'appli, ses écrans, plusieurs dossiers à la fois | ici |
 | 2 | Technique, rangement du code, appli PC, habillage, appli Android et ses mises à jour | ici |
 | 3 | L'analyse : empreintes, modèles, groupes, base, vitesse, moteur natif | [ANALYSE.md](ANALYSE.md) |
-| 4 | Tri, suppression, photos inutiles, groupes mis de côté, zoom, stats | [MENAGE.md](MENAGE.md) |
+| 4 | Tri, suppression, photos inutiles, groupes mis de côté, zoom, stats, photos déjà écartées | [MENAGE.md](MENAGE.md) |
 | 5 | Traduction | ici |
 | 6 | Tests | [TESTS.md](TESTS.md) |
 | 7 | Conventions | ici |
@@ -44,7 +44,8 @@ Trois écrans (`App.tsx`), et le bouton « Stats et badges » en haut :
 - **Analyse** (`ScanScreen`) : étape en cours, barre de progression, temps restant estimé, « Arrêter » ; sur Android,
   l'analyse continue écran éteint ou dans une autre appli, avec une notification (0.13.2, § 2.3).
   « Téléchargement du modèle » ne s'affiche que s'il est vraiment téléchargé, sinon « Préparation du modèle ».
-- **Résultats** (`Results`), **une seule page** (0.7). Une barre en haut : **« Doublons | Photos inutiles »** (nombre de
+- **Résultats** (`Results`), **une seule page** (0.7). Une barre en haut : **« Doublons | Photos inutiles »**, et **« Déjà écartées ? »** s'il y a un dossier « Déjà trié » ou une photo
+  supprimée revenue (MENAGE § 4.7) (nombre de
   photos ; un clic passe de l'une à l'autre, la dernière ouverte est retenue : `last-function`), « Relancer »,
   « Dossiers… » (retour à la liste), « Effacer tous mes choix… » (s'il y en a) ; puis une ligne : photos analysées, durée,
   noms des dossiers s'il y en a plusieurs, ce qui n'a pas été
@@ -55,7 +56,7 @@ Trois écrans (`App.tsx`), et le bouton « Stats et badges » en haut :
   les onglets par niveau et « Supprimer toutes les copies exactes… ». Deux fonctions séparées depuis la 0.5 (« on se perd
   un peu ») ; la page intermédiaire à deux cartes et son « Retour » (0.5 et 0.6) ont été retirés à la demande de
   l'utilisateur.
-  **Rien n'est partagé entre les deux** : choix (`marks`, `junkMarks`), groupes mis de côté, suppression. Une photo
+  **Rien n'est partagé entre elles** : choix (`marks`, `junkMarks`, `backMarks`), groupes mis de côté, suppression. Une photo
   inutile qui a aussi un double apparaît dans les deux ; supprimée d'un côté, elle disparaît de l'autre.
 - **Android** : même page de départ, avec la galerie (`GalleryPicker`, `useGallery`) à la place de la liste des
   dossiers, § 2.3.
@@ -95,7 +96,7 @@ Demandé par l'utilisateur (deux disques, le PC et une clé).
 |---|---|
 | Front | Vite, React 19, TypeScript ; CSS à côté de ce qu'il habille : `ui/styles.css` (base, clair / sombre), `ui/theme.css` (habillage, § 2.2), `ui/phone.css` (téléphone), `cleanup/*.css`, `people/people.css` |
 | Appli PC | **Electron** 45 (`electron/`, construit par esbuild), exe portable par **electron-builder** (`npm run dist`, workflow `release.yml`) : § 2.1 |
-| Base locale | IndexedDB via **Dexie** (`src/core/db.ts`), base `twin-pics` : `photos`, `thumbs`, `labels`, `meta`, `marks`, `junkMarks`, et pour les personnes `faces`, `avatars`, `people`, `faceTags` |
+| Base locale | IndexedDB via **Dexie** (`src/core/db.ts`), base `twin-pics` : `photos`, `thumbs`, `labels`, `meta`, `marks`, `junkMarks`, `backMarks`, `discarded` (photos supprimées, sans l'image), et pour les personnes `faces`, `avatars`, `people`, `faceTags` |
 | Lecture des dossiers | Appli PC : le processus principal liste les dossiers (`electron/list.ts`), la page lit chaque photo par `app://twin-pics/_photo/…`. Site : **File System Access API** (`showDirectoryPicker`, Chrome / Edge), sinon champ `webkitdirectory` (`files.ts`) |
 | Analyse | fichiers lus par la page (2 à la fois), analysés dans des workers (`analyze.worker.ts`), un par cœur moins un (6 au plus) ; EXIF par **exifr** |
 | Photos similaires | **Transformers.js** + ONNX Runtime Web, modèle `onnx-community/dinov2-small` : carte graphique (WebGPU, `fp16`, 44 Mo), sinon processeur (WebAssembly, `q8`, 24 Mo) ; appli Android : **ONNX Runtime pour Android** (moteur natif, plusieurs cœurs, § 3.7) |

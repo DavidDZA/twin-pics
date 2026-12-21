@@ -5,13 +5,13 @@
  * - Le tri est retenu photo par photo (table `marks`) : un groupe est **trié** quand toutes ses photos le sont. Si
  *   les réglages changent et qu'un groupe gagne une photo, il redevient « à trier » (ses choix restent proposés).
  * - Seules les photos « à supprimer » d'un groupe trié sont supprimées (`pendingRemoval`) : une photo marquée qui
- *   n'est plus dans aucun groupe (réglages changés) n'est jamais touchée. Photos inutiles : chacune se décide seule
+ *   n'est plus dans aucun groupe (réglages changés) n'est jamais touchée. Photos inutiles, déjà écartées : chacune se décide seule
  *   (swipe), pas besoin que tout son groupe soit trié.
  * - **Copies exactes** (`exactCleanup`) : toutes d'un coup, sans les trier ; on garde l'originale de chaque photo.
  * - **Duels** (téléphone) : la suggestion affronte la photo suivante, la gagnante affronte la suivante, etc. ; à la
  *   fin, on ne garde que la gagnante, modifiable dans le résumé du groupe.
  */
-import { suggestBest, type Group } from './groups';
+import { decidedAlone, suggestBest, type Group } from './groups';
 import type { PhotoInfo } from '../analysis/pairs';
 
 export type Mark = 'keep' | 'remove';
@@ -46,9 +46,12 @@ export function isSorted(group: Group, photos: PhotoInfo[], marks: ReadonlyMap<s
   return group.members.every((i) => marks.has(photos[i].key));
 }
 
-/** Le tri proposé à l'ouverture d'un groupe : ce qui est déjà retenu, sinon la suggestion seule. */
+/**
+ * Le tri proposé à l'ouverture d'un groupe : ce qui est déjà retenu, sinon la suggestion seule. Déjà écartées ? : tout est gardé
+ * d'avance (rien ne prouve qu'elles l'ont été), sauf celles déjà supprimées avec Twin Pics.
+ */
 export function initialChoice(group: Group, photos: PhotoInfo[], marks: ReadonlyMap<string, Mark>): Choice {
-  const c = suggestionOnly(group, photos);
+  const c = group.back ? allAs(group, photos, group.back.folder === null ? 'remove' : 'keep') : suggestionOnly(group, photos);
   for (const i of group.members) {
     const m = marks.get(photos[i].key);
     if (m) c[photos[i].key] = m;
@@ -80,7 +83,7 @@ export function pendingRemoval(groups: Group[], photos: PhotoInfo[], marks: Read
   for (const group of groups) {
     const sorted = isSorted(group, photos, marks);
     if (sorted) out.sorted++;
-    else if (!group.junk) continue;
+    else if (!decidedAlone(group)) continue;
     const keep = group.members.filter((i) => marks.get(photos[i].key) === 'keep');
     const remove = group.members.filter((i) => marks.get(photos[i].key) === 'remove');
     if (!remove.length) continue;
@@ -88,7 +91,7 @@ export function pendingRemoval(groups: Group[], photos: PhotoInfo[], marks: Read
     out.remove.push(...remove);
     out.keep += keep.length;
     for (const i of remove) out.bytes += photos[i].size;
-    if (!keep.length && !group.junk) out.noneKept++;
+    if (!keep.length && !decidedAlone(group)) out.noneKept++;
   }
   return out;
 }

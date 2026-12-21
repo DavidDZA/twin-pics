@@ -6,6 +6,8 @@ import { addStats } from '../core/statsStore';
 import { remover } from '../platform';
 import { readRemoveSettings, removeFolders, saveRemoveSettings, type Move, type RemoveMode, type RemoveSettings } from '../platform/removal';
 import type { Pending } from './choices';
+import { toRemember } from './discarded';
+import type { Discarded } from './useDiscarded';
 import { usedRanks } from './groups';
 import type { Fn } from './params';
 
@@ -27,16 +29,18 @@ export interface Report {
   undone?: number;
 }
 
+const REMOVED = { dup: 'removedDup', junk: 'removedJunk', back: 'removedBack' } as const;
+
 /** Compte (ou décompte, après « Annuler ») des photos supprimées dans les stats. */
 function count(fn: Fn, n: number, size: number, exact: number, sign: 1 | -1): void {
   addStats(
-    { [fn === 'dup' ? 'removedDup' : 'removedJunk']: sign * n, removedExact: sign * exact, freed: sign * size, ...(sign === 1 ? { removals: 1 } : { undone: n }) },
+    { [REMOVED[fn]]: sign * n, removedExact: sign * exact, freed: sign * size, ...(sign === 1 ? { removals: 1 } : { undone: n }) },
     sign === 1 ? { biggestClean: n } : {},
   );
 }
 
-/** `onGone` : photos parties, leur tri est à oublier. */
-export function useRemoval(photos: PhotoInfo[], roots: string[], onGone: (keys: string[]) => void) {
+/** `memory` : les photos écartées à reconnaître si elles reviennent ; `onGone` : photos parties, leur tri est à oublier. */
+export function useRemoval(photos: PhotoInfo[], roots: string[], memory: Discarded, onGone: (keys: string[]) => void) {
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [working, setWorking] = useState<{ done: number; total: number } | null>(null);
   const [report, setReport] = useState<Report | null>(null);
@@ -52,6 +56,7 @@ export function useRemoval(photos: PhotoInfo[], roots: string[], onGone: (keys: 
     const folders = remover.folder ? removeFolders(settings, usedRanks(targets).map((i) => roots[i]), T.remove.folderName) : [];
     const r: Report = { fn, mode, folders, done: 0, bytes: 0, exact: 0, moves: [], failedTrash: 0, failedMissing: 0, failedOther: 0 };
     const removed: string[] = [];
+    const deleted = new Set<string>();
     let cancelled = false;
     let handled = 0;
     setWorking({ done: 0, total: targets.length });
@@ -66,6 +71,7 @@ export function useRemoval(photos: PhotoInfo[], roots: string[], onGone: (keys: 
             r.bytes += p.size;
             if (exactKeys.has(p.key)) r.exact++;
             removed.push(p.key);
+            deleted.add(p.key);
             if (o.movedTo) r.moves.push({ key: p.key, size: p.size, exact: exactKeys.has(p.key), from: o.movedTo, to: o.path });
           } else if (o.error === 'cancelled') cancelled = true;
           else if (o.error === 'trash') r.failedTrash++;
@@ -82,6 +88,9 @@ export function useRemoval(photos: PhotoInfo[], roots: string[], onGone: (keys: 
       r.failedOther += targets.length - handled;
     }
     setGone((g) => new Set([...g, ...removed]));
+    // Appli PC seulement : au téléphone, une photo supprimée ne revient pas d'elle-même.
+    const discarded = remover.folder ? toRemember(plan).map((i) => photos[i]).filter((p) => deleted.has(p.key)) : [];
+    if (discarded.length) memory.remember(discarded);
     onGone(removed);
     if (r.done) count(fn, r.done, r.bytes, r.exact, 1);
     setWorking(null);
@@ -99,6 +108,7 @@ export function useRemoval(photos: PhotoInfo[], roots: string[], onGone: (keys: 
     if (!back.length && outcomes.some((o) => o.error === 'cancelled')) return;
     const keys = new Set(back.map((m) => m.key));
     setGone((g) => new Set([...g].filter((k) => !keys.has(k))));
+    if (keys.size) memory.forget(photos.filter((p) => keys.has(p.key)));
     if (back.length) count(report.fn, back.length, back.reduce((s, m) => s + m.size, 0), back.filter((m) => m.exact).length, -1);
     // Android annule par lots : ceux qui restent peuvent encore l'être.
     setReport({ ...report, moves: remover.folder ? [] : report.moves.filter((m) => !ok.has(m.to)), undone: (report.undone ?? 0) + back.length });

@@ -1,7 +1,10 @@
 import { memo } from 'react';
-import { T, bytes, dateTime } from '../i18n';
-import type { Group } from './groups';
+import { T, bytes } from '../i18n';
+import { decidedAlone, type Group } from './groups';
+import { groupWhen } from './groupText';
+import { KeptStrip } from './KeptStrip';
 import type { PhotoInfo } from '../analysis/pairs';
+import type { FoundFile } from '../platform/listing';
 import { folderOf } from '../platform/filetypes';
 import { shortPath } from '../core/display';
 import type { Mark } from './choices';
@@ -11,6 +14,7 @@ import { useThumbs } from '../ui/useThumbs';
 interface Props {
   group: Group;
   photos: PhotoInfo[];
+  files: Map<string, FoundFile>;
   /** Le tri de chaque photo du groupe (clé → garder / supprimer), s'il est fait. */
   marks?: (Mark | undefined)[];
   onOpen: (index: number) => void;
@@ -21,9 +25,8 @@ interface Props {
   onRestore?: () => void;
 }
 
-export const GroupCard = memo(function GroupCard({ group, photos, marks, onOpen, onSort, onIgnore, onRestore }: Props) {
+export const GroupCard = memo(function GroupCard({ group, photos, files, marks, onOpen, onSort, onIgnore, onRestore }: Props) {
   const thumbs = useThumbs(group.members.map((i) => photos[i].key));
-  const first = photos[group.members[0]];
   const sorted = !!marks && marks.every(Boolean);
 
   return (
@@ -31,16 +34,19 @@ export const GroupCard = memo(function GroupCard({ group, photos, marks, onOpen,
       <header>
         <span className={`chip ${group.kind}`}>{T.results.kinds[group.kind]}</span>
         {group.junk && <span className="chip junk-reason">{reasonsText([group.junk.main])}</span>}
+        {group.back && <strong>{group.back.folder === null ? T.back.before : shortPath(group.back.folder)}</strong>}
         <span>{T.group.photos(group.members.length)}</span>
-        <span className="muted">{first.time ? dateTime(first.time) : T.group.noDate}</span>
+        <span className="muted">{groupWhen(group, photos)}</span>
         <span className="muted">{T.group.wasted(bytes(group.wasted))}</span>
         {sorted && <span className="chip sorted">{T.sort.sorted}</span>}
       </header>
+      {group.back?.folder === null && <p className="muted small">{T.back.beforeHelp}</p>}
+      {group.back && <KeptStrip group={group} photos={photos} files={files} />}
       <ul className="photos">
         {group.members.map((i, n) => {
           const p = photos[i];
           const like = likenessText(photos, group, i);
-          const mark = sorted || group.junk ? marks?.[n] : undefined;
+          const mark = sorted || decidedAlone(group) ? marks?.[n] : undefined;
           return (
             <li key={p.key} className={[i === group.best ? 'best' : '', mark ?? ''].join(' ').trim() || undefined}>
               <button className="thumb" onClick={() => onOpen(n)} aria-label={p.name}>
@@ -80,9 +86,11 @@ export const GroupCard = memo(function GroupCard({ group, photos, marks, onOpen,
               {sorted ? T.sort.edit : T.sort.sortThis}
             </button>
             <span className="spacer" />
-            <button className="secondary" onClick={onIgnore} title={group.junk ? T.ignored.helpJunk : T.ignored.help}>
-              {group.junk ? T.group.wrongJunk : T.group.wrong}
-            </button>
+            {!group.back && (
+              <button className="secondary" onClick={onIgnore} title={group.junk ? T.ignored.helpJunk : T.ignored.help}>
+                {group.junk ? T.group.wrongJunk : T.group.wrong}
+              </button>
+            )}
           </>
         )}
       </footer>

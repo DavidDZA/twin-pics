@@ -151,3 +151,32 @@ gardé en passant à la photo suivante** : on compare le même détail sur deux 
   chacun. Gagné = pour de bon (meta `badges` : sa date), même si le compteur redescend. Annoncé par un message (un seul
   s'il y en a plus de deux d'un coup). La 0.5 avait 8 badges à trois niveaux : ceux déjà mérités sont redonnés.
 - Rien n'est envoyé. Ajouter un badge : une ligne dans `BADGES`, son nom dans les 6 langues (le test le vérifie).
+
+### 4.7 Photos déjà écartées (`returning.ts`, `discarded.ts`, `KeptStrip`, 0.16, 21/12/2026)
+
+Demandé par l'utilisateur en copiant son téléphone sur le PC : `F:\Nos photos` est trié (sauf les dossiers en « ! »), mais le
+téléphone garde des photos supprimées pendant ces tris. Elles reviennent avec la sauvegarde, sans double : les doublons ne les voient
+pas. Rien ne prouve qu'une photo a été supprimée plutôt que jamais copiée : **on propose, on ne décide pas**.
+
+- **« Déjà trié »** : case sur chaque dossier de la liste (à partir de deux dossiers), retenue (`sorted-folders`, par chemin ; par nom
+  sur le site), et **« Sauf les sous-dossiers qui commencent par »** (`sorted-except`, « ! » par défaut). Passés à l'analyse
+  (`Source.sorted`, rangs des dossiers ouverts) seulement si un dossier l'est et un autre non. Pas sur Android (la galerie).
+- **Sortie** (`findOutings`) : photos datées d'un même dossier trié, à moins de 36 h l'une de l'autre, 5 au moins, du premier au
+  dernier jour entiers. **Revient** : photo d'un dossier non trié, datée pendant une sortie (la plus fournie s'il y en a plusieurs),
+  **sans** copie exacte ni quasi identique dans un dossier trié (`linksToReference` ; une quasi identique à une seconde ou plus d'écart,
+  dates EXIF, est une autre prise de vue : elle revient, marquée « ressemble à une photo gardée », comme une similaire).
+  Vérifié avant l'intégration sur les vraies dates de l'utilisateur : 438 photos et vidéos de l'appareil photo, 80 sorties.
+- **Page « Déjà écartées ? »** (troisième fonction, `backMarks`, réglage `back-view`) : une carte par sortie (dossier, jours, photos),
+  les plus fournies d'abord ; au-dessus des photos, **les photos gardées** de la sortie (`KeptStrip`, `nearestKept` : les plus proches
+  dans le temps de chacune, et la plus ressemblante si le modèle a tourné ; 24 au plus, 8 en swipe autour de la photo montrée), à
+  ouvrir en grand. Tri en grille ou swipe ; **tout est gardé d'avance** ; pas de « Pas des doublons » : une photo gardée est mise de
+  côté, comme pour les photos inutiles. Au-delà de 16 photos, la grille défile (`many`). Jamais une photo d'un dossier trié n'est
+  proposée ni supprimée ici.
+- **Mémoire** (`discarded`, version 5 de la base ; demandée par l'utilisateur : « juste des infos comme le nom […] pas toute la photo ») :
+  à chaque suppression dans l'appli PC, les photos dont rien n'est gardé (inutiles, déjà écartées, groupe de doublons supprimé en
+  entier ; pas une copie en trop) sont retenues par nom, taille, date, dHash et SHA-256 (≈ 200 octets). Reconnue si elle revient
+  (`samePhoto` : même SHA-256 ; ou même taille et même image ou même nom ; ou même image à la même seconde), même ailleurs ou
+  renommée : carte « Déjà supprimées avec Twin Pics » en premier, **à supprimer d'avance**, même sans dossier trié. « Annuler »
+  une suppression l'oublie ; une photo revenue puis gardée est oubliée à l'analyse suivante ; « Photos écartées retenues (n) » →
+  « Tout oublier ». Pas au téléphone (une photo supprimée n'y revient pas toute seule).
+- **Stats** : `removedBack`, compté dans « photos supprimées ». Règles de confidentialité : la mémoire est décrite.

@@ -1,6 +1,6 @@
 /**
  * Les choix de l'utilisateur, retenus en base : le tri photo par photo (`marks` pour les doublons, `junkMarks` pour les
- * photos inutiles, jamais mélangés) et les groupes mis de côté (`labels`, `ignored.ts`).
+ * photos inutiles, `backMarks` pour les déjà écartées, jamais mélangés) et les groupes mis de côté (`labels`, `ignored.ts`).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { T } from '../i18n';
@@ -14,19 +14,22 @@ import type { Group } from './groups';
 import { coveringLabels, wrongLabels } from './ignored';
 import type { Fn } from './params';
 
-const table = (fn: Fn) => (fn === 'dup' ? db.marks : db.junkMarks);
+const table = (fn: Fn) => ({ dup: db.marks, junk: db.junkMarks, back: db.backMarks })[fn];
 const justMarks = (rows: Map<string, MarkRow>) => new Map<string, Mark>([...rows].map(([k, r]) => [k, r.mark]));
 
 export function useChoices(photos: PhotoInfo[]) {
   const [labels, setLabels] = useState<Map<string, LabelRow>>(new Map());
-  const [rows, setRows] = useState<Record<Fn, Map<string, MarkRow>>>({ dup: new Map(), junk: new Map() });
-  const marks = useMemo<Record<Fn, Map<string, Mark>>>(() => ({ dup: justMarks(rows.dup), junk: justMarks(rows.junk) }), [rows]);
+  const [rows, setRows] = useState<Record<Fn, Map<string, MarkRow>>>({ dup: new Map(), junk: new Map(), back: new Map() });
+  const marks = useMemo<Record<Fn, Map<string, Mark>>>(() => ({ dup: justMarks(rows.dup), junk: justMarks(rows.junk), back: justMarks(rows.back) }), [rows]);
 
   useEffect(() => {
     const load = (list: MarkRow[]) => new Map(list.map((r) => [r.key, r]));
     db.labels.toArray().then((all) => setLabels(new Map(all.map((r) => [r.groupId, r]))));
-    Promise.all([db.marks.toArray(), db.junkMarks.toArray()]).then(([dup, junk]) => setRows({ dup: load(dup), junk: load(junk) }));
+    Promise.all([db.marks.toArray(), db.junkMarks.toArray(), db.backMarks.toArray()]).then(([dup, junk, back]) => setRows({ dup: load(dup), junk: load(junk), back: load(back) }));
   }, []);
+
+  /** Groupes mis de côté par un bouton (aucun pour les déjà écartées : seules les photos gardées le sont). */
+  const labelsOf = (fn: Fn) => (fn === 'back' ? [] : wrongLabels(labels.values(), fn === 'junk'));
 
   /** Oublie le tri de ces photos. */
   const drop = (fn: Fn, keys: string[]) => {
@@ -57,7 +60,7 @@ export function useChoices(photos: PhotoInfo[]) {
   };
 
   const restoreGroup = (fn: Fn, group: Group) => {
-    const all = wrongLabels(labels.values(), fn === 'junk');
+    const all = labelsOf(fn);
     const keys = new Set(group.members.map((i) => photos[i].key));
     // Mis de côté par le tri : ses photos gardées redeviennent à trier.
     drop(fn, [...keys].filter((k) => marks[fn].get(k) === 'keep'));
@@ -67,7 +70,7 @@ export function useChoices(photos: PhotoInfo[]) {
   /** Les choix à effacer d'une fonction : photos triées et groupes mis de côté de ces dossiers. */
   const choicesOf = (fn: Fn) => {
     const here = new Set(photos.map((p) => p.key));
-    const aside = wrongLabels(labels.values(), fn === 'junk').filter((l) => l.keys.some((k) => here.has(k)));
+    const aside = labelsOf(fn).filter((l) => l.keys.some((k) => here.has(k)));
     return { keys: [...here].filter((k) => marks[fn].has(k)), aside };
   };
 

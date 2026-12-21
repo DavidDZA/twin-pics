@@ -45,6 +45,12 @@ export function mergeListings(lists: Listing[]): Listing {
   };
 }
 
+/** Les dossiers que l'utilisateur a déjà triés : leurs rangs, et le début du nom de leurs sous-dossiers qui ne le sont pas. */
+export interface SortedFolders {
+  ranks: number[];
+  except: string;
+}
+
 /** Ce qui est analysé : les photos, et les dossiers d'où elles viennent. */
 export interface Source {
   listing: Listing;
@@ -54,4 +60,6 @@ export interface Source {
   roots: string[];
   /** Les dossiers, pour les stats. */
   counted: string[];
+  /** Dossiers « Déjà trié » (site, appli PC), s'il y en a et que d'autres ne le sont pas. */
+  sorted?: SortedFolders;
 }

@@ -144,3 +144,12 @@ sans elles (photos déjà vues complétées).
 - **Mises à jour de l'appli Android** : `WebVersionsTest` (Java : téléchargement repris, fichiers inchangés copiés, site en
   cours de publication, retour en arrière, nouvel AAB, dossier abîmé), `phoneManifest.test.ts`, `android.spec.ts` (annonce) et,
   sur le téléphone simulé, `mise-a-jour.spec.ts` (ARCHITECTURE § 2.4).
+- **0.16, photos déjà écartées** : `returning.test.ts` — dossier trié et sous-dossiers « ! », photo du même jour (même avant la
+  première gardée), jamais une photo du dossier trié, rien sans date, pour une sortie de moins de 5 photos ou un dossier « ! »,
+  sorties séparées de plus de 36 h, la plus fournie, copie exacte (même hors de la première de son empreinte) ou quasi identique
+  = doublon, autre prise de vue d'une rafale = « ressemble », photos gardées et parties, tout gardé d'avance, photos gardées montrées
+  (plus proches, ressemblance), mémoire (ce qui est retenu, reconnue renommée ou réécrite, pas une ressemblance, à supprimer d'avance,
+  une copie en trop n'est pas retenue). Playwright, site (téléphone et PC) : case « Déjà trié » à partir de deux dossiers, carte,
+  swipe ; appli PC (`deja-ecartees.spec.ts`) : sans dossier trié pas de page, copie, autre jour et « !Cuba » écartés, grille, Corbeille,
+  le dossier trié intact, la photo revenue sous un autre nom reconnue au lancement suivant ; swipe avec les photos gardées (les
+  flèches de la visionneuse ne trient pas), « Annuler » oublie.

@@ -4,16 +4,16 @@ import { readSetting, saveSetting } from '../core/settings';
 /**
  * Façon de trier : **grille** (tout le groupe à l'écran, sur PC), **duels** (doublons, deux photos à la fois, sur
  * téléphone) ou **swipe** (photos inutiles, une carte à la fois : je garde / je jette). Par défaut selon l'écran ; le
- * choix de l'utilisateur est retenu, pour les doublons et pour les photos inutiles séparément.
+ * choix de l'utilisateur est retenu pour chaque fonction.
  */
 export type SortView = 'grid' | 'duel' | 'swipe';
 
-/** Doublons : grille ou duels ; photos inutiles : grille ou swipe (je garde / je jette). */
-export type SortFamily = 'dup' | 'junk';
+/** Doublons : grille ou duels ; photos inutiles et déjà écartées : grille ou swipe (je garde / je jette). */
+export type SortFamily = 'dup' | 'junk' | 'back';
 
-export const VIEWS: Record<SortFamily, SortView[]> = { dup: ['grid', 'duel'], junk: ['grid', 'swipe'] };
+export const VIEWS: Record<SortFamily, SortView[]> = { dup: ['grid', 'duel'], junk: ['grid', 'swipe'], back: ['grid', 'swipe'] };
 
-const SETTING = { dup: 'dupView', junk: 'junkView' } as const;
+const SETTING = { dup: 'dupView', junk: 'junkView', back: 'backView' } as const;
 
 export function defaultView(family: SortFamily = 'dup'): SortView {
   try {

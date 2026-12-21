@@ -118,3 +118,9 @@ aurait aussi changé d'adresse, donc perdu les données (« c'est pas possible �
 
 (21/12) **Version 0.15.1, code rangé** par plateforme et par fonction (ARCHITECTURE § 2), sans changement visible. Vérifié en
 ouvrant avec elle une base remplie par la vraie 0.14 : tout est retrouvé. Documentation découpée, cet historique mis à part.
+
+(21/12) **Version 0.16, photos déjà écartées** (MENAGE § 4.7), demandée par l'utilisateur en copiant son téléphone sur le PC : des
+photos supprimées en triant `Nos photos` (ratées, ou « pas très intéressantes » d'un voyage) reviennent avec la sauvegarde. Dossier
+« Déjà trié » (sauf ses sous-dossiers « ! », pas encore triés chez lui), une page par sortie avec les photos gardées à côté, et la
+mémoire des photos supprimées : « juste des infos comme le nom […] pas toute la photo, sinon on gagne pas de place ». Préparé
+d'abord hors de l'appli (une autre session y travaillait) et vérifié sur ses vraies dates.

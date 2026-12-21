@@ -84,6 +84,7 @@ export default function App() {
             onFolders={() => home()}
             names={screen.source.names}
             roots={screen.source.roots}
+            sorted={screen.source.sorted}
           />
         )}
         {screen.name === 'people' && (

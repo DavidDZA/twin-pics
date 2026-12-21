@@ -1,5 +1,5 @@
 /**
- * Une des deux fonctions : les **doublons** ou les **photos inutiles**. Chacune a sa page, ses réglages, son tri, sa
+ * Une des fonctions : les **doublons**, les **photos inutiles** ou les photos **déjà écartées**. Chacune a sa page, ses réglages, son tri, sa
  * suppression et ses choix (`Results` les garde, avec la barre du haut qui passe de l'une à l'autre).
  */
 import { useState, type ReactNode } from 'react';
@@ -11,8 +11,14 @@ import { exactCleanup, isSorted, type Choice, type Mark, type Pending } from './
 import { GroupCard } from './GroupCard';
 import { Sorter } from './Sorter';
 import { Viewer } from '../ui/Viewer';
+import type { Fn } from './params';
 
-export type Fn = 'dup' | 'junk';
+/** Les textes propres à chaque fonction. */
+const TEXTS: Record<Fn, { extra: string; start: string; reset: string; none: string; aside: string }> = {
+  dup: { extra: T.results.extra, start: T.sort.start, reset: T.reset.buttonDup, none: T.results.none, aside: T.ignored.help },
+  junk: { extra: T.results.junkExtra, start: T.sort.startJunk, reset: T.reset.buttonJunk, none: T.results.noneJunk, aside: T.ignored.helpJunk },
+  back: { extra: T.back.extra, start: T.back.start, reset: `${T.back.reset}…`, none: T.back.none, aside: T.back.aside },
+};
 
 const PAGE = 30;
 const KINDS: DupKind[] = ['exact', 'near', 'similar'];
@@ -43,11 +49,12 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
   const [viewing, setViewing] = useState<{ group: Group; index: number } | null>(null);
   const [sorting, setSorting] = useState<{ groups: Group[]; start: number; review: boolean } | null>(null);
 
-  const isJunk = fn === 'junk';
+  const isDup = fn === 'dup';
+  const texts = TEXTS[fn];
   const visible = tab === 'all' ? groups : groups.filter((g) => g.kind === tab);
   const p = progress(fn, visible, photos, marks);
   const { extra, wasted } = totals(fn, visible);
-  const exact = isJunk ? null : exactCleanup(groups, photos, marks);
+  const exact = isDup ? exactCleanup(groups, photos, marks) : null;
   const marksOf = (g: Group) => g.members.map((i) => marks.get(photos[i].key));
 
   const startSorting = (start?: number) => {
@@ -65,7 +72,7 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
         </div>
         <div className="tile">
           <strong>{num(extra)}</strong>
-          <span>{isJunk ? T.results.junkExtra : T.results.extra}</span>
+          <span>{texts.extra}</span>
         </div>
         <div className="tile">
           <strong>{bytes(wasted)}</strong>
@@ -85,7 +92,7 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
           </span>
           {visible.length > 0 && (
             <button className={allSorted ? 'secondary' : 'primary'} onClick={() => startSorting()}>
-              {allSorted ? T.sort.review : p.done ? T.sort.resume : isJunk ? T.sort.startJunk : T.sort.start}
+              {allSorted ? T.sort.review : p.done ? T.sort.resume : texts.start}
             </button>
           )}
           {pending.remove.length > 0 && (
@@ -105,7 +112,7 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
           )}
           {onReset && (
             <button className="secondary" onClick={onReset}>
-              {isJunk ? T.reset.buttonJunk : T.reset.buttonDup}
+              {texts.reset}
             </button>
           )}
         </div>
@@ -113,7 +120,7 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
 
       {settings}
 
-      {!isJunk && (
+      {isDup && (
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'all'} onClick={() => (setTab('all'), setShown(PAGE))}>
             {T.results.all} <span className="n">{num(groups.length)}</span>
@@ -125,10 +132,10 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
           ))}
         </div>
       )}
-      {(isJunk || tab !== 'all') && <p className="muted small">{T.results.kindHelp[isJunk ? 'junk' : (tab as DupKind)]}</p>}
+      {(!isDup || tab !== 'all') && <p className="muted small">{T.results.kindHelp[isDup ? (tab as DupKind) : fn]}</p>}
 
       {visible.length === 0 ? (
-        <p className="empty">{ignored.length > 0 ? T.results.noneLeft : isJunk ? T.results.noneJunk : T.results.none}</p>
+        <p className="empty">{ignored.length > 0 ? T.results.noneLeft : texts.none}</p>
       ) : (
         <div className="groups">
           {visible.slice(0, shown).map((g, i) => (
@@ -136,6 +143,7 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
               key={g.id}
               group={g}
               photos={photos}
+              files={files}
               marks={marksOf(g)}
               onOpen={(index) => setViewing({ group: g, index })}
               onSort={() => startSorting(i)}
@@ -153,13 +161,14 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
       {ignored.length > 0 && (
         <details className="settings ignored" data-testid="ignored">
           <summary>{T.ignored.title(ignored.length)}</summary>
-          <p className="muted small">{isJunk ? T.ignored.helpJunk : T.ignored.help}</p>
+          <p className="muted small">{texts.aside}</p>
           <div className="groups">
             {ignored.map((g) => (
               <GroupCard
                 key={g.id}
                 group={g}
                 photos={photos}
+                files={files}
                 onOpen={(index) => setViewing({ group: g, index })}
                 onSort={() => undefined}
                 onIgnore={() => undefined}
@@ -190,7 +199,7 @@ export function Space({ fn, groups, ignored, photos, files, marks, pending, sett
   );
 }
 
-/** Où en est le tri : doublons, en groupes ; photos inutiles, en photos. */
+/** Où en est le tri : doublons, en groupes ; les autres, en photos. */
 function progress(fn: Fn, groups: Group[], photos: PhotoInfo[], marks: ReadonlyMap<string, Mark>): { done: number; total: number; text: string } {
   if (fn === 'dup') {
     const done = groups.filter((g) => isSorted(g, photos, marks)).length;
@@ -204,7 +213,7 @@ function progress(fn: Fn, groups: Group[], photos: PhotoInfo[], marks: ReadonlyM
 /** Photos en trop (doublons : toutes sauf une par groupe) et place récupérable. */
 export function totals(fn: Fn, groups: Group[]): { extra: number; wasted: number } {
   return {
-    extra: groups.reduce((s, g) => s + g.members.length - (fn === 'junk' ? 0 : 1), 0),
+    extra: groups.reduce((s, g) => s + g.members.length - (fn === 'dup' ? 1 : 0), 0),
     wasted: groups.reduce((s, g) => s + g.wasted, 0),
   };
 }

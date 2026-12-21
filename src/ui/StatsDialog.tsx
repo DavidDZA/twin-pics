@@ -42,10 +42,10 @@ function StatsBody({ stats, earned }: { stats: Stats; earned: Earned }) {
       <dl className="stat-list">
         <Line label={T.stats.what.analyzed} value={num(stats.analyzed)} />
         <Line label={T.stats.what.sorted} value={num(stats.sorted)} />
-        <Line label={T.stats.what.removed} value={num(stats.removedDup + stats.removedJunk)} />
+        <Line label={T.stats.what.removed} value={num(stats.removedDup + stats.removedJunk + stats.removedBack)} />
         <Line label={T.stats.what.freed} value={bytes(stats.freed)} />
       </dl>
-      <p className="muted small">{T.stats.split(num(stats.removedDup), num(stats.removedJunk))}</p>
+      <p className="muted small">{T.stats.split(num(stats.removedDup), num(stats.removedJunk), num(stats.removedBack))}</p>
       <p className="badge-count" data-testid="badge-count">
         {T.stats.count(won, BADGES.length)}
       </p>

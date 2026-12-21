@@ -1,5 +1,5 @@
 /**
- * Le tri, en plein écran. Photos inutiles : grille, ou swipe photo par photo (`SwipeSorter`). Doublons, groupe par
+ * Le tri, en plein écran. Photos inutiles et déjà écartées : grille, ou swipe photo par photo (`SwipeSorter`). Doublons, groupe par
  * groupe, deux façons (bouton « Affichage ») :
  * - **Grille** (PC) : tout le groupe à l'écran, la suggestion déjà gardée ; un clic sur une photo la garde ou la
  *   supprime ; touches 1 à 9 et Entrée ;
@@ -15,8 +15,10 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { T, bytes, dateTime } from '../i18n';
-import type { Group } from './groups';
+import { T, bytes } from '../i18n';
+import { decidedAlone, type Group } from './groups';
+import { groupWhen } from './groupText';
+import { KeptStrip } from './KeptStrip';
 import type { PhotoInfo } from '../analysis/pairs';
 import type { FoundFile } from '../platform/listing';
 import { folderOf } from '../platform/filetypes';
@@ -50,6 +52,8 @@ import { helpClass, markSeen } from './helpSeen';
 
 /** Au-delà, la grille montre les miniatures (une photo de 12 Mpx décodée occupe ≈ 48 Mo). */
 const FULL_IMAGES_MAX = 12;
+/** Au-delà, la grille défile (cases de taille fixe) au lieu de tenir à l'écran. */
+const FIT_MAX = 16;
 
 interface Props {
   groups: Group[];
@@ -69,10 +73,11 @@ interface Props {
 
 export function Sorter({ groups, start, review, photos, files, marks, pending, onSave, onIgnore, onRemove, onClose }: Props) {
   const [index, setIndex] = useState(start);
-  // Doublons : grille ou duels ; photos inutiles : grille ou swipe (la file ne mélange jamais les deux).
-  const family = groups[0]?.kind === 'junk' ? 'junk' : 'dup';
+  // Doublons : grille ou duels ; inutiles, déjà écartées : grille ou swipe (la file ne mélange jamais les fonctions).
+  const kind = groups[0]?.kind;
+  const family = kind === 'junk' || kind === 'back' ? kind : 'dup';
   const [view, setView] = useView(family);
-  const title = family === 'junk' ? T.sort.startJunk : T.sort.start;
+  const title = { dup: T.sort.start, junk: T.sort.startJunk, back: T.back.start }[family];
   const viewName: Record<SortView, string> = { grid: T.sort.grid, duel: T.sort.duels, swipe: T.sort.swipe };
   /** Groupes passés pendant ce tri : proposés à la fin. */
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
@@ -112,7 +117,7 @@ export function Sorter({ groups, start, review, photos, files, marks, pending, o
   const unsortedLeft = groups.filter((g) => !ignored.has(g.id) && !isSorted(g, photos, marks)).length;
 
   // Swipe : une photo à la fois, dans l'ordre des groupes.
-  const swiping = family === 'junk' && view === 'swipe';
+  const swiping = family !== 'dup' && view === 'swipe';
   const queue = useMemo(() => swipeQueue(groups), [groups]);
   const firstOf = (rank: number) => {
     const mine = queue.findIndex((q) => q.rank === rank && !marks.has(photos[q.photo].key));
@@ -129,7 +134,7 @@ export function Sorter({ groups, start, review, photos, files, marks, pending, o
   };
   const changeView = (v: SortView) => {
     if (v === view) return;
-    if (family === 'junk') {
+    if (family !== 'dup') {
       if (v === 'swipe') setPos(firstOf(Math.min(index, groups.length - 1)));
       else if (queue.length) setIndex(queue[pos].rank);
     }
@@ -232,9 +237,10 @@ interface GroupProps {
 function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSkip, onValidate, onIgnore }: GroupProps) {
   const compact = useCompact();
   const [choice, setChoice] = useState<Choice>(() => initialChoice(group, photos, marks));
-  const canDuel = group.members.length > 2 && !group.junk;
+  const canDuel = group.members.length > 2 && !decidedAlone(group);
   const [duel, setDuel] = useState<Duel | null>(() => (view === 'duel' && canDuel && !isSorted(group, photos, marks) ? startDuel(group) : null));
   const [viewing, setViewing] = useState<number | null>(null);
+  const [viewingKept, setViewingKept] = useState(false);
   const keys = useMemo(() => group.members.map((i) => photos[i].key), [group, photos]);
   const thumbs = useThumbs(keys);
   const inDuel = duel !== null && !duelDone(duel);
@@ -243,7 +249,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
   const remove = group.members.length - keep;
 
   useEffect(() => {
-    if (inDuel || viewing !== null) return;
+    if (inDuel || viewing !== null || viewingKept) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
       const n = Number(e.key);
@@ -257,7 +263,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [inDuel, viewing, group, photos, choice, onValidate]);
+  }, [inDuel, viewing, viewingKept, group, photos, choice, onValidate]);
 
   const pick = (winner: number) => {
     const next = pickWinner(duel!, winner);
@@ -271,8 +277,9 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
     <div className="sorter-head">
       <span className={`chip ${group.kind}`}>{T.results.kinds[group.kind]}</span>
       {group.junk && <span className="chip junk-reason">{reasonsText([group.junk.main])}</span>}
+      {group.back && <strong>{group.back.folder === null ? T.back.before : shortPath(group.back.folder)}</strong>}
       <span>{T.group.photos(group.members.length)}</span>
-      <span className="muted date">{photos[group.members[0]].time ? dateTime(photos[group.members[0]].time!) : T.group.noDate}</span>
+      <span className="muted date">{groupWhen(group, photos)}</span>
       {inDuel ? (
         <span className="muted">{T.sort.duelOf(duel!.next, group.members.length - 1)}</span>
       ) : (
@@ -348,7 +355,7 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
 
   const quick = (
     <div className="quick">
-      {!group.junk && (
+      {!decidedAlone(group) && (
         <button className="secondary" onClick={() => setChoice(suggestionOnly(group, photos))}>
           {T.sort.suggestionOnly}
         </button>
@@ -359,9 +366,11 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
       <button className="secondary" onClick={() => setChoice(allAs(group, photos, 'remove'))}>
         {T.sort.removeAll}
       </button>
-      <button className="secondary" onClick={onIgnore}>
-        {group.junk ? T.group.wrongJunk : T.group.wrong}
-      </button>
+      {!group.back && (
+        <button className="secondary" onClick={onIgnore}>
+          {group.junk ? T.group.wrongJunk : T.group.wrong}
+        </button>
+      )}
       {view === 'duel' && canDuel && (
         <button className="secondary" onClick={() => setDuel(startDuel(group))}>
           {T.sort.redoDuels}
@@ -380,8 +389,9 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
       <p className={helpClass('grid')}>
         {T.sort.gridHelp} <span className="keys">{T.sort.keysHelp}</span>
       </p>
+      {group.back && <KeptStrip group={group} photos={photos} files={files} onViewing={setViewingKept} />}
       {/* Deux photos : l'une sous l'autre en portrait, comme un duel (`pair`, sort.css). */}
-      <ul className={n === 2 ? 'grid-photos pair' : 'grid-photos'} style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
+      <ul className={n === 2 ? 'grid-photos pair' : n > FIT_MAX ? 'grid-photos many' : 'grid-photos'} style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
         {group.members.map((i, k) => {
           const p = photos[i];
           const mark = choice[p.key];
@@ -416,12 +426,12 @@ function GroupSorter({ group, photos, files, marks, view, hasPrev, onPrev, onSki
           );
         })}
       </ul>
-      {keep === 0 && (
+      {keep === 0 && !group.back && (
         <p className="warning" role="alert">
           {T.sort.noneKept}
         </p>
       )}
-      {keep >= (group.junk ? 1 : 2) && <p className="muted small aside">{T.sort.aside}</p>}
+      {keep >= (decidedAlone(group) ? 1 : 2) && <p className="muted small aside">{T.sort.aside}</p>}
       <div className="sorter-actions">
         {compact ? (
           <details className="more-actions">

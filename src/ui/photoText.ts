@@ -6,6 +6,7 @@ import { JUNK_REASONS, type JunkReason } from '../cleanup/junk';
 /** Ressemblance affichée sous une photo : avec la suggestion du groupe. */
 export function likenessText(photos: PhotoInfo[], group: Group, i: number): string | null {
   if (group.junk) return junkText(group, i);
+  if (group.back) return group.back.alike.includes(i) ? T.back.alike : null;
   if (i === group.best) return null;
   const a = photos[group.best];
   const b = photos[i];

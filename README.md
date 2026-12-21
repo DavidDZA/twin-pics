@@ -4,9 +4,9 @@ Retrouver les photos en double et garder la meilleure ; retrouver ses photos sel
 envoyée sur un serveur. Gratuit, sans publicité, open source. En 6 langues (français, anglais, espagnol, allemand,
 italien, portugais du Brésil), selon l'appareil ou au choix.
 
-**État : appli PC** (version 0.15.1, 21/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons** et les
-**photos inutiles** (floues, ratées, captures d'écran, documents…) d'un ou plusieurs dossiers, et de l'autre les **photos par
-personne** (nouveau). Le ménage fait trier (garder une photo,
+**État : appli PC** (version 0.16.0, 21/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons**, les
+**photos inutiles** (floues, ratées, captures d'écran, documents…) et les photos **déjà écartées** qui reviennent (nouveau), d'un ou plusieurs dossiers, et de l'autre les **photos par
+personne**. Le ménage fait trier (garder une photo,
 plusieurs ou aucune) et supprime ce qui doit l'être, après un récapitulatif. Le site web reste là pour essayer (il
 trouve et trie, il ne supprime pas). L'**appli Android** est à usage personnel (test interne, pas sur le Play Store) : la galerie du téléphone,
 les doublons et les photos inutiles, suppression dans la corbeille du téléphone (pas encore les photos par personne). Pas de version Mac ni iPhone.
@@ -28,6 +28,13 @@ Pour chaque groupe de doublons, une **suggestion** : l'originale (pas la copie W
 curseurs règlent les seuils en direct. Un groupe marqué « Pas des doublons » (ou « Pas inutiles ») n'est plus
 proposé ; il reste dans « Groupes mis de côté », d'où on peut le remettre.
 
+**Déjà écartées ?** (0.16, appli PC et site) : on a trié un dossier, et une sauvegarde du téléphone ramène les photos qu'on avait
+supprimées. Elles n'ont plus de double : les doublons ne les voient pas. Sur la page de départ, cocher **« Déjà trié »** sur le
+dossier trié (sauf ses sous-dossiers qui commencent par « ! », réglable) ; une troisième page montre, **sortie par sortie**, les
+photos des autres dossiers prises ces jours-là et absentes du dossier trié, avec celles déjà gardées à côté. Rien n'est à supprimer
+d'avance : on en écarte une, toutes, ou aucune (grille ou swipe). Les photos supprimées sont retenues par leur nom, leur taille,
+leur date et leurs empreintes (jamais l'image) : si elles reviennent encore, elles sont signalées « Déjà supprimées avec Twin Pics ».
+
 ## Photos par personne
 
 Bouton **« Voir par personne »** de la page de départ (appli PC et site), à part du ménage :
@@ -48,7 +55,7 @@ Lou… »), l'âge s'affiche sur chaque année.
 
 ## Utilisation
 
-1. **Appli PC** : télécharger `Twin.Pics.0.15.1.exe` dans les
+1. **Appli PC** : télécharger `Twin.Pics.0.16.0.exe` dans les
    [*Releases*](https://github.com/DavidDZA/twin-pics/releases/latest). Rien à installer : la première ouverture se
    décompresse (une barre, 10 à 35 s), les suivantes sont immédiates (l'appli reste dans
    `%LOCALAPPDATA%\Twin Pics Portable`). Windows peut afficher « Windows a protégé votre ordinateur » (appli non
@@ -60,7 +67,7 @@ Lou… »), l'âge s'affiche sur chaque année.
    signalé. Les doublons d'un dossier à l'autre sont trouvés ; entre deux copies, celle du **dossier le plus haut**
    est proposée (poignée ⠿ pour ranger la liste). La première analyse lit toutes les photos ; les suivantes ne relisent que les nouvelles. Les photos HEIC (iPhone) et les vidéos ne
    sont pas encore analysées. Sur un disque dur, la vitesse du disque fixe la durée (environ 15 min pour 56 Go).
-   Ensuite, en haut : **Doublons | Photos inutiles** (un clic passe de l'une à l'autre), « Relancer », « Dossiers… » (la
+   Ensuite, en haut : **Doublons | Photos inutiles** (un clic passe de l'une à l'autre ; **Déjà écartées ?** en plus, s'il y a un dossier « Déjà trié »), « Relancer », « Dossiers… » (la
    liste) et « Effacer tous mes choix… ».
 3. **Toutes les copies exactes en un bouton** (page des doublons) : on garde l'originale de chaque photo, après le
    récapitulatif habituel (qui compte ce qui part de chaque dossier). Les groupes déjà triés à la main ne sont pas touchés.

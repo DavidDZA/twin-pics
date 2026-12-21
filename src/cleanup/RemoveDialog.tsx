@@ -22,6 +22,8 @@ interface Props {
   pending: Pending;
   /** Toutes les copies exactes d'un coup (sans tri) : la fenêtre le rappelle. */
   exact: boolean;
+  /** Photos déjà écartées : la fenêtre dit ce qui est retenu, et que les dossiers triés ne sont pas touchés. */
+  back?: boolean;
   photos: PhotoInfo[];
   /** Dossiers analysés : leurs noms et, dans l'appli PC, leurs chemins (aucun sur le site). */
   names: string[];
@@ -34,7 +36,7 @@ interface Props {
   onConfirm: () => void;
 }
 
-export function RemoveDialog({ pending, exact, photos, names, roots, settings, onSettings, working, onCancel, onConfirm }: Props) {
+export function RemoveDialog({ pending, exact, back, photos, names, roots, settings, onSettings, working, onCancel, onConfirm }: Props) {
   const targets = pending.remove.map((i) => photos[i]);
   const ranks = usedRanks(targets);
   const folders = removeFolders(settings, roots.length ? ranks.map((i) => roots[i]) : [], T.remove.folderName);
@@ -69,6 +71,7 @@ export function RemoveDialog({ pending, exact, photos, names, roots, settings, o
           </ul>
         )}
         {exact && <p>{names.length > 1 ? T.exact.noteFolders : T.exact.note}</p>}
+        {back && remover?.folder && <p>{T.back.remember}</p>}
         {pending.noneKept > 0 && (
           <p className="warning" role="alert">
             {T.remove.noneKept(pending.noneKept)}

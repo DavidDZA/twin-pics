@@ -5,8 +5,9 @@ import { readJson, readSetting, saveJson, saveSetting } from '../core/settings';
 import { DEFAULTS } from './groups';
 import { JUNK_DEFAULTS, JUNK_REASONS, type JunkParams } from './junk';
 
-/** Les deux fonctions, séparées : doublons, photos inutiles. */
-export type Fn = 'dup' | 'junk';
+/** Les trois fonctions, séparées : doublons, photos inutiles, photos déjà écartées. */
+export const FNS = ['dup', 'junk', 'back'] as const;
+export type Fn = (typeof FNS)[number];
 
 /** Les réglages par défaut, avec les nombres valables de ceux enregistrés. */
 function numbers<T extends object>(raw: unknown, defaults: T): T {
@@ -24,7 +25,7 @@ function readJunkParams(): JunkParams {
 export function useParams() {
   const [params, setParams] = useState<Params>(() => numbers(readJson('params'), DEFAULTS));
   const [junkParams, setJunkParams] = useState<JunkParams>(readJunkParams);
-  const [fn, setFn] = useState<Fn>(() => (readSetting('lastFunction') === 'junk' ? 'junk' : 'dup'));
+  const [fn, setFn] = useState<Fn>(() => FNS.find((f) => f === readSetting('lastFunction')) ?? 'dup');
   return {
     params,
     junkParams,

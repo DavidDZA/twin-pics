@@ -5,6 +5,7 @@ import { LANG, T } from './i18n';
 import './ui/styles.css';
 import './cleanup/sort.css';
 import './cleanup/junk.css';
+import './cleanup/back.css';
 import './cleanup/space.css';
 import './ui/theme.css';
 import './people/people.css';

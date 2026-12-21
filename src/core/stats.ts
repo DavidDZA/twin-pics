@@ -27,6 +27,7 @@ export interface Stats {
   /** Photos supprimées, par fonction ; dont copies exactes ; le plus d'un coup ; nombre de suppressions. */
   removedDup: number;
   removedJunk: number;
+  removedBack: number;
   removedExact: number;
   biggestClean: number;
   removals: number;
@@ -62,6 +63,7 @@ export const NO_STATS: Stats = {
   swipeMinute: 0,
   removedDup: 0,
   removedJunk: 0,
+  removedBack: 0,
   removedExact: 0,
   biggestClean: 0,
   removals: 0,
@@ -74,10 +76,10 @@ export const NO_STATS: Stats = {
 };
 
 /** Ce que compte un badge : un compteur, ou les photos supprimées en tout. */
-export type Measure = Exclude<keyof Stats, 'removedDup'> | 'removed';
+export type Measure = Exclude<keyof Stats, 'removedDup' | 'removedBack'> | 'removed';
 
 export function measure(s: Stats, m: Measure): number {
-  return m === 'removed' ? s.removedDup + s.removedJunk : s[m];
+  return m === 'removed' ? s.removedDup + s.removedJunk + s.removedBack : s[m];
 }
 
 export type Family = 'scan' | 'sort' | 'duel' | 'swipe' | 'clean' | 'space' | 'more';

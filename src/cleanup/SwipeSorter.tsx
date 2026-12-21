@@ -9,7 +9,9 @@ import type { Group } from './groups';
 import type { PhotoInfo } from '../analysis/pairs';
 import type { FoundFile } from '../platform/listing';
 import type { Mark } from './choices';
+import { KeptStrip } from './KeptStrip';
 import { SwipeCard } from './SwipeCard';
+import { likenessText } from '../ui/photoText';
 import { useThumbs } from '../ui/useThumbs';
 import { Viewer } from '../ui/Viewer';
 
@@ -39,6 +41,8 @@ interface Props {
 
 export function SwipeSorter({ queue, pos, onPos, photos, files, marks, nextOf, onSave, onEnd }: Props) {
   const [viewing, setViewing] = useState(false);
+  /** Une photo gardée est ouverte en grand. */
+  const [viewingKept, setViewingKept] = useState(false);
   const item = queue[pos];
   const photo = photos[item.photo];
   const after = nextOf(pos);
@@ -48,16 +52,17 @@ export function SwipeSorter({ queue, pos, onPos, photos, files, marks, nextOf, o
 
   return (
     <div className="sorter-body swipe-body">
+      {item.group.back && <KeptStrip key={item.group.id} group={item.group} photos={photos} files={files} photo={item.photo} onViewing={setViewingKept} />}
       <SwipeCard
         key={photo.key}
         photo={photo}
-        reasons={item.group.junk?.reasons[item.photo] ?? []}
+        note={likenessText(photos, item.group, item.photo)}
         mark={marks.get(photo.key)}
         file={files.get(photo.key)}
         thumb={thumbs.get(photo.key)}
         nextFile={following && files.get(following.key)}
         nextThumb={following && thumbs.get(following.key)}
-        paused={viewing}
+        paused={viewing || viewingKept}
         onDecide={(mark) => {
           onSave(item, mark);
           go();

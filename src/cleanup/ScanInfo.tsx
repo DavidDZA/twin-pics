@@ -7,7 +7,7 @@ export function ScanInfo({ result, names, count }: { result: ScanResult; names: 
   return (
     <>
       <p className="muted small scan-info">
-        <strong data-testid="analyzed">{T.home.analyzed(num(count))}</strong> {T.results.elapsed(duration(result.seconds), result.analyzed)}
+        <strong data-testid="analyzed">{T.home.analyzed(num(count))}</strong> {T.results.elapsed(duration(result.seconds), result.analyzed)}{' '}
         {names.length > 1 && <>{T.results.inFolders(names.join(', '))} </>}
         {skipped > 0 && <> {T.results.skipped(result.unreadable, result.unsupported, result.videos)}</>}
         {result.device && <> {result.device === 'native' ? (result.similarChip ? T.results.deviceChip : T.results.deviceNative(result.nativeThreads)) : T.results.device(result.device === 'webgpu')}</>}

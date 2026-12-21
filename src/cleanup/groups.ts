@@ -6,8 +6,8 @@ import { cosine, hamming } from '../analysis/imagehash';
 import type { DupKind, Pair, Params, PhotoInfo } from '../analysis/pairs';
 import type { JunkReason } from './junk';
 
-/** Nature d'un groupe : trois niveaux de doublons, et les photos inutiles (`junk.ts`). */
-export type Kind = DupKind | 'junk';
+/** Nature d'un groupe : trois niveaux de doublons, les photos inutiles (`junk.ts`) et celles déjà écartées (`returning.ts`). */
+export type Kind = DupKind | 'junk' | 'back';
 
 /** Réglages par défaut (à ajuster sur de vraies photos : ROADMAP). */
 export const DEFAULTS: Params = { nearMax: 8, simMin: 0.9, windowMin: 10 };
@@ -61,7 +61,15 @@ export interface Group {
   time: number;
   /** Photos inutiles : les raisons de chaque photo (indice → raisons) et la plus fréquente. */
   junk?: { reasons: Record<number, JunkReason[]>; main: JunkReason };
+  /**
+   * Déjà écartées ? Le dossier trié et les jours de la sortie, ses photos gardées (montrées à côté, jamais supprimées ici) et les
+   * photos du groupe qui ressemblent à l'une d'elles. `folder` nul : photos déjà supprimées avec Twin Pics.
+   */
+  back?: { folder: string | null; from: number; to: number; kept: number[]; alike: number[] };
 }
+
+/** Chaque photo se décide seule (inutiles, déjà écartées) : pas de suggestion, ni de photo à garder par groupe. */
+export const decidedAlone = (g: Group): boolean => !!(g.junk || g.back);
 
 /** Dossiers et noms qui trahissent une copie (messageries, téléchargements, « (1) », « - Copie »). */
 const COPY_HINTS = /whatsapp|telegram|messenger|signal|snapchat|download|t[ée]l[ée]charg|copie|copy|\(\d+\)|-\d+\.\w+$/i;

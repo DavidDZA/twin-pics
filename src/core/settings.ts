@@ -10,11 +10,15 @@ export const SETTINGS = {
   /** Curseurs des doublons et des photos inutiles. */
   params: 'detect-params',
   junkParams: 'junk-params',
-  /** Dernière fonction ouverte : « dup » ou « junk ». */
+  /** Dernière fonction ouverte : « dup », « junk » ou « back ». */
   lastFunction: 'last-function',
   /** Façon de trier (`useView`). */
   dupView: 'sort-view',
   junkView: 'junk-view',
+  backView: 'back-view',
+  /** Dossiers « Déjà trié », et le début du nom de leurs sous-dossiers qui ne le sont pas. */
+  sortedFolders: 'sorted-folders',
+  sortedExcept: 'sorted-except',
   /** Dossiers décochés de la galerie du téléphone. */
   albumsOff: 'albums-off',
   removeMode: 'remove-mode',

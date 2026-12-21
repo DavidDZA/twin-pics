@@ -40,6 +40,11 @@ export function folderName(f: Folder): string {
   return f.kind === 'desktop' ? baseName(f.path) : f.kind === 'handle' ? f.handle.name : f.name;
 }
 
+/** Ce qui désigne un dossier dans les réglages : son chemin, ou son nom sur le site (qui ne connaît pas les chemins). */
+export function folderKey(f: Folder): string {
+  return (f.kind === 'desktop' ? trim(f.path) : folderName(f)).toLowerCase();
+}
+
 /** `path` est-il dans `root` (ou `root` lui-même) ? Windows ne distingue pas majuscules et minuscules. */
 export function insidePath(root: string, path: string): boolean {
   const r = trim(root).toLowerCase();

@@ -1,15 +1,13 @@
 /**
- * Mode **swipe** des photos inutiles : une carte, une photo, glissée à gauche (« Je jette ») ou à droite (« Je garde »)
+ * Mode **swipe** des photos inutiles et des déjà écartées : une carte, une photo, glissée à gauche (« Je jette ») ou à droite (« Je garde »)
  * — à la souris, au doigt, aux flèches du clavier ou par les deux boutons. `SwipeSorter` enchaîne les photos.
  */
 import { useEffect, useRef, useState } from 'react';
 import { T, bytes, dateTime } from '../i18n';
 import type { PhotoInfo } from '../analysis/pairs';
 import type { FoundFile } from '../platform/listing';
-import type { JunkReason } from './junk';
 import type { Mark } from './choices';
 import { PhotoImage } from '../ui/PhotoImage';
-import { reasonsText } from '../ui/photoText';
 import { helpClass, markSeen } from './helpSeen';
 
 /** Distance (px) au-delà de laquelle le geste décide. */
@@ -17,7 +15,8 @@ const THRESHOLD = 110;
 
 interface Props {
   photo: PhotoInfo;
-  reasons: JunkReason[];
+  /** Pourquoi elle est proposée (« Floue · Document », « ressemble à une photo gardée »). */
+  note: string | null;
   /** Choix déjà fait (en revenant en arrière). */
   mark?: Mark;
   file?: FoundFile;
@@ -31,7 +30,7 @@ interface Props {
   onZoom: () => void;
 }
 
-export function SwipeCard({ photo, reasons, mark, file, thumb, nextFile, nextThumb, paused, onDecide, onZoom }: Props) {
+export function SwipeCard({ photo, note, mark, file, thumb, nextFile, nextThumb, paused, onDecide, onZoom }: Props) {
   const [dx, setDx] = useState(0);
   const [leaving, setLeaving] = useState<Mark | null>(null);
   const start = useRef<{ x: number; id: number } | null>(null);
@@ -108,7 +107,7 @@ export function SwipeCard({ photo, reasons, mark, file, thumb, nextFile, nextThu
       </div>
       <div className="swipe-info">
         <strong>{photo.name}</strong>
-        <span className="reasons-line">{reasonsText(reasons)}</span>
+        {note && <span className="reasons-line">{note}</span>}
         <span className="muted small">
           {bytes(photo.size)}
           {photo.time ? ` · ${dateTime(photo.time)}` : ''}

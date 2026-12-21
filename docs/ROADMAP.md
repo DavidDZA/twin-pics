@@ -1,10 +1,15 @@
 # Feuille de route — ce qui reste à faire
 
-> État au 21/12/2026 (version 0.15.1). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Ce qui est fait, et
+> État au 21/12/2026 (version 0.16.0). Comment l'appli marche : [ARCHITECTURE.md](ARCHITECTURE.md). Ce qui est fait, et
 > pourquoi : [HISTORIQUE.md](HISTORIQUE.md). Réflexions de départ : `DavidDZA\IDEES-APPLIS.md`, idée 1.
 >
-> **Reprendre ici** (21/12/2026 ; exe 0.15.1 dans `release/`) :
+> **Reprendre ici** (21/12/2026 ; exe 0.16.0 dans `release/`) :
 >
+> - **Déjà écartées ?** (0.16, MENAGE § 4.7), **par l'utilisateur** : analyser `F:\Nos photos` (« Déjà trié », sauf « ! ») et
+>   `F:\Nos sauvergardes de téléphone\David\Photos et vidéos`. Préparé sur ses vraies dates (`DavidDZA\Sauvegarde Telephone\Fonction pour
+>   Twin Pics`) : 438 photos et vidéos dans 80 sorties, Portugal 2018 (75) et Japon 2019 (52) en tête. À relever : les sorties
+>   proposées sont-elles les bonnes, les photos gardées à côté aident-elles, l'écart de 36 h et le minimum de 5 photos. Les
+>   26 vidéos ne sont pas analysées (Twin Pics ne lit pas les vidéos). WhatsApp : pas encore essayé (1 038 images d'après l'essai, indice faible).
 > - **Android, par l'utilisateur** : importer **une dernière fois** un AAB (0.15 ou plus récent), celui qui apprend à l'appli à
 >   se mettre à jour depuis le site (ARCHITECTURE § 2.4), par-dessus l'appli actuelle, **sans la désinstaller** : l'analyse, le
 >   tri et les stats restent. Ensuite, chaque push sur `main` arrive sur le téléphone. À relever : la mise à jour suivante est-elle
@@ -43,7 +48,7 @@
 >    groupes mis de côté tout seuls, les rafales, les dates lues dans les noms.
 > 2. **Proposé** (pas encore décidé) : **annonce des nouvelles versions** et **astuces de première visite**
 >    (§ 3), les deux manques les plus gênants pour une appli publique.
-> 3. **Autres petits plus sur PC**, au choix : dossier « sauvegarde » comparé mais jamais supprimé (§ 3), vidéos en double
+> 3. **Autres petits plus sur PC**, au choix : dossier « sauvegarde » comparé mais jamais supprimé (§ 3 ; « Déjà trié » le fait pour les photos déjà écartées), vidéos en double
 >    (§ 6.1 ; plus long), HEIC s'il en a (§ 3), « ces deux photos sont des doublons » avec un export pour régler les seuils (§ 2).
 
 ## 1. Décisions prises (20/11/2026)

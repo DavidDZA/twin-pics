@@ -24,6 +24,10 @@ export const NAMED_DIR = path.join(import.meta.dirname, '.photos', 'Sans date');
 /** Beaucoup de photos (80, plus que la file des modèles) prises à la suite : l'analyse ne doit pas attendre les modèles. */
 export const MANY_DIR = path.join(import.meta.dirname, '.photos', 'Beaucoup');
 
+/** Photos déjà écartées : un dossier déjà trié (une sortie de 6 photos) et la sauvegarde d'un téléphone (2 photos du même jour). */
+export const SORTED_DIR = path.join(import.meta.dirname, '.photos', 'Nos photos');
+export const BACKUP_DIR = path.join(import.meta.dirname, '.photos', 'Sauvegarde');
+
 /** Site : ajoute le dossier d'essai par le champ d'envoi (la fenêtre de choix ne s'automatise pas), puis « Analyser ». */
 export async function openPhotos(page: Page, analyze = 'Analyser'): Promise<void> {
   await page.getByTestId('folder-input').setInputFiles(PHOTOS_DIR);
@@ -107,6 +111,15 @@ export async function makePhotos(): Promise<void> {
   const fete = { width: 1400, height: 1050 };
   fs.writeFileSync(path.join(NAMED_DIR, 'IMG_20230610_203000.jpg'), await sharp(scene).extract({ left: 0, top: 0, ...fete }).jpeg({ quality: 90 }).toBuffer());
   fs.writeFileSync(path.join(NAMED_DIR, 'IMG_20230610_203004.jpg'), await sharp(scene).extract({ left: 200, top: 150, ...fete }).modulate({ brightness: 1.1 }).blur(2).jpeg({ quality: 90 }).toBuffer());
+
+  // Un dossier déjà trié, et la sauvegarde du téléphone.
+  for (let i = 0; i < 6; i++) {
+    fs.mkdirSync(path.join(SORTED_DIR, 'Japon'), { recursive: true });
+    fs.writeFileSync(path.join(SORTED_DIR, 'Japon', `gardee-${i}.jpg`), await sharp(photoSvg(60 + i, 800, 600)).withExif(exif(`2019:05:14 1${i}:00:00`)).jpeg().toBuffer());
+  }
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  for (const [name, seed, hour] of [['revient-1.jpg', 81, '09'], ['revient-2.jpg', 82, '13']] as const)
+    fs.writeFileSync(path.join(BACKUP_DIR, name), await sharp(photoSvg(seed, 800, 600)).withExif(exif(`2019:05:14 ${hour}:30:00`)).jpeg().toBuffer());
 
   // La clé USB : copies plus anciennes (dates de fichier) que les photos du PC.
   fs.mkdirSync(path.join(KEY_DIR, 'Sauvegarde'), { recursive: true });

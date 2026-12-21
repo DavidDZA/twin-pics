@@ -1,16 +1,13 @@
 /**
  * La liste des dossiers à analyser. Elle se range à la main, comme les classements de Rank It All : poignée ⠿ à glisser
  * (souris ou doigt), ou flèches haut et bas du clavier sur la poignée. Le dossier le plus haut est prioritaire : c'est
- * sa copie qui est proposée.
+ * sa copie qui est proposée. « Déjà trié » (à partir de deux dossiers) : les photos des autres dossiers sont comparées à ses
+ * sorties (`cleanup/returning.ts`).
  */
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { T } from '../i18n';
-import { dropIndex, folderName, moveTo, type Folder, type Row } from '../platform/folders';
-
-interface Props {
-  folders: Folder[];
-  onFolders: (list: Folder[]) => void;
-}
+import { dropIndex, folderName, moveTo, type Row } from '../platform/folders';
+import type { FoldersState } from './useFolders';
 
 /** Un déplacement en cours : la ligne attrapée, de combien elle a bougé, où elle tomberait. */
 interface Drag {
@@ -23,10 +20,12 @@ interface Drag {
 
 const GAP = 8;
 
-export function FolderList({ folders, onFolders }: Props) {
+export function FolderList({ state }: { state: FoldersState }) {
+  const { list: folders, set: onFolders } = state;
   const list = useRef<HTMLUListElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const several = folders.length > 1;
+  const anySorted = several && folders.some(state.isSorted);
 
   const start = (e: PointerEvent<HTMLButtonElement>, from: number) => {
     if (e.button !== 0) return;
@@ -106,6 +105,12 @@ export function FolderList({ folders, onFolders }: Props) {
                 )}
                 {missing && <span className="warning small">{T.start.missing}</span>}
               </span>
+              {several && (
+                <label className="folder-sorted">
+                  <input type="checkbox" checked={state.isSorted(f)} onChange={(e) => state.setSorted(f, e.target.checked)} />
+                  {T.back.sorted}
+                </label>
+              )}
               <button className="secondary" aria-label={`${T.start.drop} (${folderName(f)})`} onClick={() => onFolders(folders.filter((x) => x !== f))}>
                 {T.start.drop}
               </button>
@@ -114,6 +119,13 @@ export function FolderList({ folders, onFolders }: Props) {
         })}
       </ul>
       {several && <p className="muted small">{T.start.severalHelp}</p>}
+      {several && <p className="muted small">{T.back.sortedHelp}</p>}
+      {anySorted && (
+        <label className="folder-except">
+          <span>{T.back.except}</span>
+          <input type="text" value={state.except} maxLength={20} onChange={(e) => state.setExcept(e.target.value)} />
+        </label>
+      )}
     </div>
   );
 }

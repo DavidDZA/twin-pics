@@ -8,6 +8,7 @@ import { ignoredKeys, keptKeys, splitIgnored, wrongLabels } from './ignored';
 import { buildJunkGroups, clipScores, junkReasons, type JunkParams, type JunkPrompts } from './junk';
 import junkPrompts from './junkPrompts.json';
 import type { Fn } from './params';
+import { buildReturningGroups, type Reference } from './returning';
 import type { Choices } from './useChoices';
 
 const PROMPTS = junkPrompts as JunkPrompts;
@@ -17,8 +18,14 @@ export interface Groups {
   ignored: Group[];
 }
 
+/** Ce qu'il faut pour les photos déjà écartées : les dossiers triés, et les photos supprimées ici qui sont revenues. */
+export interface BackSource {
+  reference: Reference | null;
+  seen: ReadonlySet<number>;
+}
+
 /** `gone` : photos supprimées pendant la session. */
-export function useGroups(result: ScanResult, params: Params, junkParams: JunkParams, { labels, rows, marks }: Choices, gone: ReadonlySet<string>) {
+export function useGroups(result: ScanResult, params: Params, junkParams: JunkParams, { labels, rows, marks }: Choices, gone: ReadonlySet<string>, { reference, seen }: BackSource) {
   const { photos } = result;
 
   // Doublons.
@@ -43,11 +50,26 @@ export function useGroups(result: ScanResult, params: Params, junkParams: JunkPa
     };
   }, [photos, reasons, junkParams, labels, rows.junk, gone]);
 
-  const groups = useMemo<Record<Fn, Groups>>(() => ({ dup, junk }), [dup, junk]);
+  // Déjà écartées ? : les photos gardées ne sont plus proposées.
+  const back = useMemo(() => {
+    const left = new Set<number>();
+    const hidden = new Set<number>();
+    const kept = new Set<number>();
+    const aside = new Set(keptKeys(rows.back));
+    photos.forEach((p, i) => {
+      if (gone.has(p.key)) left.add(i);
+      if (gone.has(p.key) || aside.has(p.key)) hidden.add(i);
+      if (gone.has(p.key) || !aside.has(p.key)) kept.add(i);
+    });
+    const build = (without: ReadonlySet<number>) => buildReturningGroups(photos, pairs, params, reference, seen, without, left);
+    return { shown: build(hidden), ignored: aside.size ? build(kept) : [] };
+  }, [photos, pairs, params, reference, seen, rows.back, gone]);
+
+  const groups = useMemo<Record<Fn, Groups>>(() => ({ dup, junk, back }), [dup, junk, back]);
   /** Ce que chaque fonction s'apprête à supprimer. */
   const pending = useMemo<Record<Fn, Pending>>(
-    () => ({ dup: pendingRemoval(dup.shown, photos, marks.dup), junk: pendingRemoval(junk.shown, photos, marks.junk) }),
-    [dup, junk, photos, marks],
+    () => ({ dup: pendingRemoval(dup.shown, photos, marks.dup), junk: pendingRemoval(junk.shown, photos, marks.junk), back: pendingRemoval(back.shown, photos, marks.back) }),
+    [dup, junk, back, photos, marks],
   );
   return { groups, pending };
 }

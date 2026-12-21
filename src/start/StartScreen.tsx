@@ -53,7 +53,7 @@ export function StartScreen({ gallery, folders, similar, onSimilar, junkModel, o
 
       {phone?.updates && <UpdateNotice updates={phone.updates} />}
       {gallery && <GalleryPicker gallery={gallery} onAnalyze={onAnalyze} />}
-      {some && <FolderList folders={folders.list} onFolders={folders.set} />}
+      {some && <FolderList state={folders} />}
 
       {!gallery && (
         <div className="start-actions">

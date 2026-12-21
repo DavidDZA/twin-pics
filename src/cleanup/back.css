@@ -1,0 +1,74 @@
+/* Photos déjà écartées : cartes, et les photos gardées de la sortie à côté (KeptStrip). */
+
+.group.kind-back {
+  border-left-color: #0e8a92;
+}
+
+.chip.back {
+  color: #0e8a92;
+  background: rgba(14, 138, 146, 0.13);
+}
+
+.kept-strip {
+  flex: none;
+  min-width: 0;
+  margin: 6px 0;
+}
+
+.kept-strip > span {
+  font-weight: 600;
+  color: var(--good);
+}
+
+.kept-strip ul {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0 0 6px;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.kept-strip li {
+  flex: none;
+}
+
+.kept-strip button {
+  display: block;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: 2px solid var(--good);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--thumb-bg);
+}
+
+.kept-strip img,
+.kept-strip .placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Beaucoup de photos dans un groupe : la grille défile, au lieu de cases trop petites. */
+.grid-photos.many {
+  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: 230px;
+  align-content: start;
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+  .kept-strip button {
+    width: 64px;
+    height: 64px;
+  }
+
+  .sorter-body.grid .grid-photos.many {
+    overflow-y: visible;
+    grid-auto-rows: auto;
+  }
+}

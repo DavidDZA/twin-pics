@@ -91,4 +91,6 @@ export const monthName = (month: number) => new Intl.DateTimeFormat(LOCALE, { mo
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 const dayFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' });
 export const day = (ms: number) => dayFormat.format(ms);
+/** « 13–31 mai 2019 », ou un seul jour. */
+export const dayRange = (from: number, to: number) => dayFormat.formatRange(from, to);
 export const dateTime = (ms: number) => dateFormat.format(ms);
