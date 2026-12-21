@@ -14,12 +14,22 @@
  * puisqu'ils n'ont pas cet âge la même année. Avec une année de naissance, jamais avant la naissance.
  */
 
+/** Un rectangle dans une photo, en fractions de sa largeur et de sa hauteur (photo redressée d'après l'EXIF). */
+export interface FaceSpot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface FaceInfo {
   /** `<photo>#<rang>` */
   id: string;
   photo: string;
   emb: Float32Array;
   time?: number;
+  /** Où il est sur la photo (fractions de la largeur et de la hauteur), pour l'entourer en grand. */
+  box?: FaceSpot;
   /** Assez grand et assez sûr pour être proposé à l'utilisateur (sinon : seulement reconnu, jamais demandé). */
   good: boolean;
 }

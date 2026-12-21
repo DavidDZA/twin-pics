@@ -152,4 +152,6 @@ sans elles (photos déjà vues complétées).
   une copie en trop n'est pas retenue). Playwright, site (téléphone et PC) : case « Déjà trié » à partir de deux dossiers, carte,
   swipe ; appli PC (`deja-ecartees.spec.ts`) : sans dossier trié pas de page, copie, autre jour et « !Cuba » écartés, grille, Corbeille,
   le dossier trié intact, la photo revenue sous un autre nom reconnue au lancement suivant ; swipe avec les photos gardées (les
-  flèches de la visionneuse ne trient pas), « Annuler » oublie.
+  flèches de la visionneuse ne trient pas), « Annuler » oublie.- **0.16.1** (Playwright, `personnes.spec.ts`, téléphone et PC) : un visage de « Qui est-ce ? » en grand, le cadre à sa place (à 4 px
+  près) et suivant le zoom, flèches vers les autres visages, « Ce n'est pas la même personne », « Retirer » sous chaque visage, seuls
+  les visages restants nommés.

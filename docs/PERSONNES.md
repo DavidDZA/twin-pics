@@ -59,6 +59,16 @@ visages retrouvés, aucun attribué à une autre des trois (dossier de Corse en 
 ouverture, dans un worker, et les réponses ne font qu'enlever des visages (`Grouper`) ; la liste ne bouge donc pas pendant
 qu'on répond.
 
+### 8.3.1 Un visage en grand (0.16.1, 21/12/2026)
+
+Demandé par l'utilisateur : dans « Qui est-ce ? », « pouvoir cliquer sur les images pour les agrandir, pour être sûr de qui c'est ».
+Un clic sur une vignette ouvre la visionneuse sur sa photo, **le visage entouré** (`spot` de `Viewer`, `SpotFrame` : un calque de la
+taille de la photo affichée, avec le même zoom ; le reste de la photo un peu assombri). Sans le cadre, une photo de groupe ne dirait
+pas de qui il s'agit. Les flèches passent aux photos des autres visages de la carte (un groupe n'a jamais deux visages d'une même
+photo). En dessous : « Ce n'est pas la même personne » / « Remettre ce visage », comme « Retirer » dans « Voir les n visages » (où le
+clic sur la vignette agrandit aussi, désormais ; avant, il retirait le visage). Le cadre vient de la base (`FaceRow` : `x`, `y`, `w`,
+`h` en fractions de la photo redressée, `FaceInfo.box`) : rien à réanalyser.
+
 ### 8.4 Base et réponses
 
 - `faces` (une ligne par photo : date, taille, visages et leurs vecteurs, 2 Ko chacun), `avatars` (vignettes), `people` (nom, année de

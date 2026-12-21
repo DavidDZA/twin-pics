@@ -70,7 +70,7 @@ export function People({ result, onRescan, onFolders, roots }: Props) {
           {T.people.grouping}
         </p>
       ) : tab === 'ask' ? (
-        <PeopleAsk faces={faces} groups={groups} people={answers.people} counts={counts} tags={answers.tags} answer={answer} />
+        <PeopleAsk photos={photos} files={files} faces={faces} groups={groups} people={answers.people} counts={counts} tags={answers.tags} answer={answer} />
       ) : (
         <PeopleAlbum photos={photos} files={files} faces={faces} found={found} on={on} people={named} counts={counts} answer={answer} onAsk={often ? () => setTab('ask') : undefined} />
       )}

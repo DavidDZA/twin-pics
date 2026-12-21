@@ -212,3 +212,45 @@ test('Arrêter pendant le téléchargement du modèle : retour au départ tout d
   await page.getByRole('button', { name: 'Arrêter' }).click();
   await expect(page.getByText('Retrouve tes photos en double')).toBeVisible({ timeout: 5_000 });
 });
+
+test('« Qui est-ce ? » : un visage en grand, entouré ; ce n’est pas la même personne', async ({ page }, info) => {
+  await openPeople(page);
+  const card = ask(page).first();
+  await expect(card).toContainText('4 photos');
+  await expect(card).toContainText('Clique sur un visage pour voir sa photo en grand.');
+  await card.getByRole('button', { name: 'Voir la photo en grand' }).first().click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.locator('.name')).toContainText('1 / 4');
+  // Le cadre tombe sur le visage : de 20 % à 40 % de la photo (posé ainsi en base), au zoom près.
+  const spot = viewer.getByTestId('face-spot');
+  const img = viewer.locator('.viewer-body img');
+  await expect(spot).toBeVisible();
+  const [s, i] = [(await spot.boundingBox())!, (await img.boundingBox())!];
+  expect(Math.abs(s.x - (i.x + 0.2 * i.width))).toBeLessThan(4);
+  expect(Math.abs(s.width - 0.2 * i.width)).toBeLessThan(4);
+  await page.screenshot({ path: `test-results/visage-en-grand-${info.project.name}.png` });
+
+  // Le zoom emporte le cadre avec la photo.
+  await viewer.getByRole('button', { name: 'Zoomer', exact: true }).click();
+  await expect.poll(async () => (await spot.boundingBox())!.width).toBeGreaterThan(s.width * 1.3);
+  await viewer.getByRole('button', { name: 'Photo entière' }).click();
+
+  // Les flèches passent aux autres visages de la carte ; on en retire un.
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer.locator('.name')).toContainText('2 / 4');
+  await viewer.getByRole('button', { name: 'Ce n’est pas la même personne' }).click();
+  await expect(viewer.getByRole('button', { name: 'Remettre ce visage' })).toBeVisible();
+  await viewer.getByRole('button', { name: 'Fermer' }).click();
+  await expect(card.getByText('Retiré')).toHaveCount(1);
+
+  // « Voir les 4 visages » : « Retirer » sous chacun, un clic sur le visage l'agrandit toujours.
+  await card.getByRole('button', { name: 'Voir les 4 visages' }).click();
+  await expect(card.getByRole('button', { name: 'Remettre' })).toHaveCount(1);
+  await card.getByRole('button', { name: 'Retirer' }).first().click();
+  await expect(card.getByText('Retiré')).toHaveCount(2);
+  // Nommer : seuls les deux visages restants le sont.
+  await nameBox(page).fill('Lou');
+  await nameBox(page).press('Enter');
+  await page.locator('.fn-switch').getByRole('button', { name: 'Photos' }).click();
+  await expect(filter(page, 'Lou')).toContainText('2');
+});

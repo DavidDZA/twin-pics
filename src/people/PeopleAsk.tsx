@@ -1,4 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import type { Group } from '../cleanup/groups';
+import type { FoundFile } from '../platform/listing';
+import { Viewer } from '../ui/Viewer';
+import type { PeoplePhoto } from './faceScan';
 import { T, num } from '../i18n';
 import { byName, forget, ignore, name, refuse } from './answers';
 import { yearOf, type FaceGroup, type FaceInfo, type FaceTag, type Person } from './recognize';
@@ -6,6 +10,8 @@ import { Avatar } from '../ui/Blobs';
 import type { PeopleState } from './usePeople';
 
 interface Props {
+  photos: PeoplePhoto[];
+  files: Map<string, FoundFile>;
   faces: FaceInfo[];
   groups: FaceGroup[];
   people: Person[];
@@ -19,8 +25,11 @@ const PAGE = 15;
 /** Visages montrés avant « Voir les n visages ». */
 const FEW = 8;
 
-/** « Qui est-ce ? » : les visages inconnus, les plus fréquents d'abord. Un nom, ou « Ignorer ». */
-export function PeopleAsk({ faces, groups, people, counts, tags, answer }: Props) {
+/**
+ * « Qui est-ce ? » : les visages inconnus, les plus fréquents d'abord. Un nom, ou « Ignorer ». Un clic sur un visage montre sa
+ * photo en grand, le visage entouré (demandé le 21/12/2026 : « pour être sûr de qui c'est »).
+ */
+export function PeopleAsk({ photos, files, faces, groups, people, counts, tags, answer }: Props) {
   const often = groups.filter((g) => g.photos > 1);
   const once = groups.filter((g) => g.photos === 1);
   const ignored = people.filter((p) => p.ignored);
@@ -46,13 +55,13 @@ export function PeopleAsk({ faces, groups, people, counts, tags, answer }: Props
       {often.length > 0 && <p className="muted">{T.people.askHelp}</p>}
       {!often.length && <p className="empty">{faces.length ? T.people.allDone : T.people.noFace}</p>}
       <div ref={list}>
-        <Cards groups={often} faces={faces} people={people} answer={answer} onDone={next} />
+        <Cards groups={often} faces={faces} people={people} answer={answer} onDone={next} photos={photos} files={files} />
       </div>
       {once.length > 0 && (
         <details className="settings">
           <summary>{T.people.once(num(once.length))}</summary>
           <p className="muted small">{T.people.onceHelp}</p>
-          <Cards groups={once} faces={faces} people={people} answer={answer} />
+          <Cards groups={once} faces={faces} people={people} answer={answer} photos={photos} files={files} />
         </details>
       )}
       {ignored.length > 0 && (
@@ -76,13 +85,15 @@ export function PeopleAsk({ faces, groups, people, counts, tags, answer }: Props
   );
 }
 
-function Cards({ groups, faces, people, answer, onDone }: Pick<Props, 'groups' | 'faces' | 'people' | 'answer'> & { onDone?: () => void }) {
+type CardsProps = Pick<Props, 'groups' | 'faces' | 'people' | 'answer' | 'photos' | 'files'> & { onDone?: () => void };
+
+function Cards({ groups, onDone, ...rest }: CardsProps) {
   const [shown, setShown] = useState(PAGE);
   return (
     <>
       <div className="groups">
         {groups.slice(0, shown).map((g) => (
-          <AskCard key={faces[g.faces[0]].id} group={g} faces={faces} people={people} answer={answer} onDone={onDone} />
+          <AskCard key={rest.faces[g.faces[0]].id} group={g} onDone={onDone} {...rest} />
         ))}
       </div>
       {groups.length > shown && (
@@ -96,11 +107,13 @@ function Cards({ groups, faces, people, answer, onDone }: Pick<Props, 'groups' |
   );
 }
 
-function AskCard({ group, faces, people, answer, onDone }: { group: FaceGroup; faces: FaceInfo[]; people: Person[]; answer: PeopleState['answer']; onDone?: () => void }) {
+function AskCard({ group, faces, people, answer, onDone, photos, files }: Omit<CardsProps, 'groups'> & { group: FaceGroup }) {
   const [text, setText] = useState('');
   const [all, setAll] = useState(false);
   /** Visages retirés à la main : ce n'est pas la même personne que les autres. */
   const [out, setOut] = useState<Set<string>>(new Set());
+  /** Le visage dont la photo est ouverte en grand. */
+  const [open, setOpen] = useState<number | null>(null);
   const ids = group.faces.map((i) => faces[i].id);
   const kept = ids.filter((id) => !out.has(id));
   const others = ids.filter((id) => out.has(id));
@@ -125,6 +138,24 @@ function AskCard({ group, faces, people, answer, onDone }: { group: FaceGroup; f
       return n;
     });
 
+  // En grand : la photo de chaque visage (un visage par photo dans un groupe), dans l'ordre des visages.
+  const viewer = useMemo(() => {
+    if (open === null) return null;
+    const byStamp = new Map(photos.map((p, i) => [p.stamp, i]));
+    const faceOf = new Map<string, string>();
+    const members: number[] = [];
+    for (const id of ids) {
+      const face = faces.find((f) => f.id === id);
+      const at = face && byStamp.get(face.photo);
+      if (at === undefined) continue;
+      members.push(at);
+      faceOf.set(photos[at].info.key, id);
+    }
+    const group: Group = { id: 'ask', members, best: -1, kind: 'near', reason: 'original', wasted: 0, time: 0 };
+    return { group, faceOf, start: Math.max(0, members.indexOf(byStamp.get(faces.find((f) => f.id === ids[open])?.photo ?? '') ?? -1)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   return (
     <article className="group ask" data-testid="ask">
       <header>
@@ -132,26 +163,49 @@ function AskCard({ group, faces, people, answer, onDone }: { group: FaceGroup; f
         {from !== undefined && <span className="muted">{from === to ? from : `${from} – ${to}`}</span>}
       </header>
       <ul className="faces">
-        {ids.slice(0, all ? undefined : FEW).map((id) => (
+        {ids.slice(0, all ? undefined : FEW).map((id, n) => (
           <li key={id}>
-            {all ? (
-              <button className={out.has(id) ? 'face out' : 'face'} aria-pressed={!out.has(id)} aria-label={T.people.face} onClick={() => toggle(id)}>
-                <Avatar face={id} />
-                {out.has(id) && <span className="face-out">{T.people.removed}</span>}
-              </button>
-            ) : (
+            <button className={out.has(id) ? 'face out' : 'face'} aria-label={T.people.enlarge} title={T.people.enlarge} onClick={() => setOpen(n)}>
               <Avatar face={id} />
+              {out.has(id) && <span className="face-out">{T.people.removed}</span>}
+            </button>
+            {all && (
+              <button className="link small face-toggle" aria-pressed={out.has(id)} onClick={() => toggle(id)}>
+                {out.has(id) ? T.people.restore : T.people.takeOut}
+              </button>
             )}
           </li>
         ))}
       </ul>
-      {ids.length > 1 && (
-        <p className="small">
+      <p className="small">
+        {ids.length > 1 && (
           <button className="link" onClick={() => setAll(!all)}>
             {all ? T.people.fewer : T.people.seeAll(ids.length)}
           </button>
-          {all && <span className="muted"> {T.people.removeHelp}</span>}
-        </p>
+        )}
+        <span className="muted"> {all ? T.people.removeHelp : T.people.enlargeHelp}</span>
+      </p>
+      {viewer && (
+        <Viewer
+          group={viewer.group}
+          start={viewer.start}
+          photos={photos.map((p) => p.info)}
+          files={files}
+          onClose={() => setOpen(null)}
+          spot={(key) => faces.find((f) => f.id === viewer.faceOf.get(key))?.box}
+          extra={(key) => {
+            const id = viewer.faceOf.get(key);
+            if (!id) return null;
+            return (
+              <div className="viewer-bar who-bar">
+                <span>{T.people.circled}</span>
+                <button className={out.has(id) ? 'toggle on wrong' : 'secondary'} aria-pressed={out.has(id)} onClick={() => toggle(id)}>
+                  {out.has(id) ? T.people.putBack : T.people.notSame}
+                </button>
+              </div>
+            );
+          }}
+        />
       )}
       {ask && (
         <div className="ask-row suggestion">

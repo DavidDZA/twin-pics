@@ -11,6 +11,7 @@ import { clampZoom, FIT, pinch, wheelFactor, ZOOM_CLOSE, ZOOM_STEP, zoomAt, type
 import { addStats } from '../core/statsStore';
 import { useBack } from '../core/back';
 import { photoDetails } from './photoText';
+import type { FaceSpot } from '../people/recognize';
 
 interface Props {
   group: Group;
@@ -23,6 +24,8 @@ interface Props {
   onToggle?: (key: string) => void;
   /** Photos par personne : qui est sur la photo. */
   extra?: (key: string) => ReactNode;
+  /** Un visage à entourer sur la photo (fractions de sa largeur et de sa hauteur). */
+  spot?: (key: string) => FaceSpot | undefined;
 }
 
 /**
@@ -33,10 +36,12 @@ interface Props {
  * photo agrandie à la souris ou au doigt. Le zoom reste le même en passant à la photo suivante : pratique pour comparer
  * le même détail sur deux photos presque pareilles.
  */
-export function Viewer({ group, start, photos, files, onClose, choice, onToggle, extra }: Props) {
+export function Viewer({ group, start, photos, files, onClose, choice, onToggle, extra, spot }: Props) {
   const [index, setIndex] = useState(start);
   const [url, setUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState<Zoom>(FIT);
+  /** Taille de la photo à l'écran (avant zoom) : le cadre du visage la suit. */
+  const [shown, setShown] = useState<{ width: number; height: number } | null>(null);
   const photo = photos[group.members[index]];
   const count = group.members.length;
   const mark = choice?.[photo.key];
@@ -49,6 +54,14 @@ export function Viewer({ group, start, photos, files, onClose, choice, onToggle,
   const next = () => setIndex((i) => (i + 1) % count);
 
   useBack(onClose);
+
+  // La photo change de taille avec la fenêtre : le cadre du visage aussi.
+  useEffect(() => {
+    const onResize = () => image.current && setShown({ width: image.current.clientWidth, height: image.current.clientHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useEffect(() => setShown(null), [photo.key]);
 
   // Badge « Détective » : photos regardées en zoom.
   const zoomed = zoom.scale > 1;
@@ -190,9 +203,13 @@ export function Viewer({ group, start, photos, files, onClose, choice, onToggle,
             alt={photo.name}
             draggable={false}
             style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }}
-            onLoad={() => change((z) => z)}
+            onLoad={(e) => {
+              change((z) => z);
+              setShown({ width: e.currentTarget.clientWidth, height: e.currentTarget.clientHeight });
+            }}
           />
         )}
+        {url && shown && spot?.(photo.key) && <SpotFrame spot={spot(photo.key)!} size={shown} zoom={zoom} />}
         {count > 1 && (
           <>
             <button className="viewer-arrow left" onClick={prev} aria-label={T.viewer.prev} title={T.viewer.prev}>
@@ -224,5 +241,19 @@ export function Viewer({ group, start, photos, files, onClose, choice, onToggle,
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Le visage entouré : un calque de la taille de la photo, posé dessus, avec le même zoom. */
+function SpotFrame({ spot, size, zoom }: { spot: FaceSpot; size: { width: number; height: number }; zoom: Zoom }) {
+  const pct = (v: number) => `${v * 100}%`;
+  return (
+    <div
+      className="spot-layer"
+      aria-hidden="true"
+      style={{ width: size.width, height: size.height, marginLeft: -size.width / 2, marginTop: -size.height / 2, transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }}
+    >
+      <span className="spot" data-testid="face-spot" style={{ left: pct(spot.x), top: pct(spot.y), width: pct(spot.w), height: pct(spot.h), borderWidth: 3 / zoom.scale }} />
+    </div>
   );
 }

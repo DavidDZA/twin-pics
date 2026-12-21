@@ -46,6 +46,11 @@
   outline: 3px solid var(--wrong);
 }
 
+.face-toggle {
+  display: block;
+  margin: 2px auto 0;
+}
+
 .face-out {
   position: absolute;
   left: 50%;

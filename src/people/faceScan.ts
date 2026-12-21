@@ -242,7 +242,7 @@ export function toResult(entries: Map<string, FoundFile>, rows: Map<string, Phot
     const time = shot ?? nameDay(f.path);
     files.set(key, f);
     photos.push({ stamp, time, info: { key, path: f.path, name: nameOf(f.path), size: f.size, lastModified: f.lastModified, time: shot, width: row.width, height: row.height } });
-    row.faces.forEach((x, i) => faces.push({ id: faceId(stamp, i), photo: stamp, emb: x.emb, time, good: x.px >= ASK_MIN_PX && x.score >= ASK_MIN_SCORE }));
+    row.faces.forEach((x, i) => faces.push({ id: faceId(stamp, i), photo: stamp, emb: x.emb, time, box: { x: x.x, y: x.y, w: x.w, h: x.h }, good: x.px >= ASK_MIN_PX && x.score >= ASK_MIN_SCORE }));
   }
   return { photos, files, faces, unreadable };
 }

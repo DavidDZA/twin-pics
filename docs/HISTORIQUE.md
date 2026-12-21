@@ -124,3 +124,6 @@ photos supprimées en triant `Nos photos` (ratées, ou « pas très intéressant
 « Déjà trié » (sauf ses sous-dossiers « ! », pas encore triés chez lui), une page par sortie avec les photos gardées à côté, et la
 mémoire des photos supprimées : « juste des infos comme le nom […] pas toute la photo, sinon on gagne pas de place ». Préparé
 d'abord hors de l'appli (une autre session y travaillait) et vérifié sur ses vraies dates.
+
+(21/12) **Version 0.16.1** : dans « Qui est-ce ? », un clic sur un visage montre sa photo en grand, le visage entouré (PERSONNES
+§ 8.3.1), demandé par l'utilisateur « pour être sûr de qui c'est ».
