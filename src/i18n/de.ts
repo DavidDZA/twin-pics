@@ -358,6 +358,10 @@ export const de: Dict = {
   },
   android: {
     privacy: 'Alles passiert auf deinem Handy: Kein Foto wird hochgeladen, nichts wird ohne deine Bestätigung gelöscht.',
+    updateReady: 'Eine neue Version ist bereit. Deine Auswahl und die Analyse bleiben erhalten.',
+    update: 'Aktualisieren',
+    updateStore: 'Die nächste Version braucht ein Update aus dem Play Store.',
+    openStore: 'Play Store öffnen',
     allow: 'Zugriff auf meine Fotos erlauben',
     refused: 'Twin Pics hat keinen Zugriff auf deine Fotos. Du kannst ihn in den Einstellungen des Handys erlauben: Berechtigungen, Fotos und Videos.',
     settings: 'Einstellungen öffnen',
@@ -438,5 +442,6 @@ export const de: Dict = {
     refused: (name) => `Korrigiert: Das ist nicht ${name}.`,
   },
   language: 'Sprache',
+  version: (v: string) => `Version ${v}`,
   privacy: 'Datenschutz',
 };

@@ -5,7 +5,7 @@
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { Listing } from '../lib/files';
-import type { AndroidApi, GalleryAccess, GalleryPhoto, Move, NativeKind, NativeModels, RemoveOutcome, RemoveRequest } from './bridge';
+import type { AndroidApi, GalleryAccess, GalleryPhoto, Move, NativeKind, NativeModels, RemoveOutcome, RemoveRequest, UpdateStatus, UpdatesApi } from './bridge';
 import { selectPhotos } from '../lib/albums';
 
 interface GalleryPlugin {
@@ -49,10 +49,31 @@ function nativeModels(): NativeModels {
   };
 }
 
+interface WebUpdatePlugin {
+  status(): Promise<UpdateStatus>;
+  confirm(): Promise<void>;
+  apply(): Promise<void>;
+  addListener(event: 'change', fn: (s: UpdateStatus) => void): Promise<PluginListenerHandle>;
+}
+
+function webUpdates(): UpdatesApi {
+  const u = registerPlugin<WebUpdatePlugin>('WebUpdate');
+  return {
+    status: () => u.status(),
+    onChange: (fn) => {
+      const handle = u.addListener('change', fn);
+      return () => void handle.then((h) => h.remove());
+    },
+    confirm: () => void u.confirm().catch(() => undefined),
+    apply: () => void u.apply().catch(() => undefined),
+  };
+}
+
 function native(): AndroidApi {
   const g = registerPlugin<GalleryPlugin>('Gallery');
   return {
     models: nativeModels(),
+    updates: webUpdates(),
     access: async () => (await g.access()).access,
     requestAccess: async () => (await g.requestAccess()).access,
     list: async () => (await g.list()).photos,

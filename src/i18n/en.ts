@@ -358,6 +358,10 @@ export const en: Dict = {
   },
   android: {
     privacy: 'Everything happens on your phone: no photo is uploaded, nothing is deleted without your confirmation.',
+    updateReady: 'A new version is ready. Your choices and the analysis are kept.',
+    update: 'Update',
+    updateStore: 'The next version needs an update from the Play Store.',
+    openStore: 'Open the Play Store',
     allow: 'Allow access to my photos',
     refused: 'Twin Pics can’t access your photos. You can allow it in your phone’s settings: Permissions, Photos and videos.',
     settings: 'Open settings',
@@ -438,5 +442,6 @@ export const en: Dict = {
     refused: (name) => `Corrected: this isn’t ${name}.`,
   },
   language: 'Language',
+  version: (v: string) => `Version ${v}`,
   privacy: 'Privacy',
 };

@@ -363,6 +363,10 @@ export const fr = {
   },
   android: {
     privacy: 'Tout se passe sur ton téléphone : aucune photo n’est envoyée, rien n’est supprimé sans ta confirmation.',
+    updateReady: 'Une nouvelle version est prête. Tes choix et l’analyse sont gardés.',
+    update: 'Mettre à jour',
+    updateStore: 'La prochaine version a besoin d’une mise à jour par le Play Store.',
+    openStore: 'Ouvrir le Play Store',
     allow: 'Autoriser l’accès à mes photos',
     refused: 'Twin Pics n’a pas accès à tes photos. Tu peux l’autoriser dans les réglages du téléphone : Autorisations, Photos et vidéos.',
     settings: 'Ouvrir les réglages',
@@ -443,6 +447,7 @@ export const fr = {
     refused: (name: string) => `Corrigé : ce n’est pas ${name}.`,
   },
   language: 'Langue',
+  version: (v: string) => `Version ${v}`,
   privacy: 'Confidentialité',
 };
 

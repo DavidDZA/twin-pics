@@ -107,6 +107,23 @@ export interface AndroidApi {
   openSettings(): void;
   /** Moteur natif des modèles (`ModelsPlugin.java`, 0.13) ; absent : modèles dans la page. */
   models?: NativeModels;
+  /** Interface mise à jour depuis le site (`WebUpdatePlugin.java`, 0.15). */
+  updates?: UpdatesApi;
+}
+
+/** `ready` : une nouvelle version est téléchargée ; `store` : elle a besoin d'une appli plus récente (Play Store). */
+export interface UpdateStatus {
+  ready: boolean;
+  store: boolean;
+}
+
+export interface UpdatesApi {
+  status(): Promise<UpdateStatus>;
+  onChange(listener: (s: UpdateStatus) => void): () => void;
+  /** La page s'est ouverte : sans cet appel, le téléphone revient à la version précédente au bout de 30 s. */
+  confirm(): void;
+  /** Passe tout de suite à la version prête (la page se recharge). */
+  apply(): void;
 }
 
 /** `dino` : photos similaires (DINOv2) ; `clip` : photos inutiles (MobileCLIP). */

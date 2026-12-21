@@ -1,3 +1,4 @@
+# Le site, et la mise à jour de l'appli Android : elle télécharge ces mêmes fichiers (docs/ARCHITECTURE.md § 2.4).
 name: Déploiement GitHub Pages
 
 on:
@@ -26,8 +27,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

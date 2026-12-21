@@ -34,6 +34,11 @@ export const remover: Remover | undefined = desktop
 /** Page des versions de l'appli PC (exe), proposée sur le site. */
 export const RELEASES_URL = 'https://github.com/DavidDZA/twin-pics/releases/latest';
 
+/** L'appli Android sur le Play Store (test interne : visible seulement par les comptes inscrits). */
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=io.github.daviddza.twinpics';
+
+export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? '';
+
 /** Les photos des dossiers, lues par l'appli PC. */
 export async function listDesktop(api: DesktopApi, roots: string[], exclude: string[], onProgress: (found: number) => void): Promise<Listing> {
   const off = api.onListProgress(onProgress);

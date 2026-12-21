@@ -384,6 +384,7 @@ test('pied de page : rien ne déborde, dans les 6 langues', async ({ page }) => 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await expect(page.locator('.bottom .links a')).toHaveCount(3);
+    await expect(page.locator('.bottom')).toContainText(/\d+\.\d+\.\d+/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, lang).toBeLessThanOrEqual(0);
   }

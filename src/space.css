@@ -332,11 +332,13 @@
 }
 
 /* Appli Android : les dossiers de la galerie */
-.gallery-note {
+.gallery-note,
+.update-note {
   margin-top: 22px;
 }
 
-.gallery-note p {
+.gallery-note p,
+.update-note p {
   margin: 0 0 8px;
 }
 

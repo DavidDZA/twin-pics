@@ -21,6 +21,9 @@ interface Fake {
   photos: { id: number; path: string; size: number; lastModified: number }[];
   /** Progression envoyée à la notification de l'analyse en arrière-plan. */
   notified?: { text: string; done: number; total: number }[];
+  /** Mise à jour de l'interface : ce que dit le téléphone, et comment le lui faire dire. */
+  update: { ready: boolean; store: boolean };
+  updateChanged?: (s: { ready: boolean; store: boolean }) => void;
 }
 
 /** Toutes les photos du dossier d'essai, rangées comme sur un téléphone. */
@@ -46,7 +49,7 @@ async function openPhone(page: Page, access: Fake['access'], answer: Fake['answe
   });
   await page.addInitScript(
     ({ photos, access, answer, models }) => {
-      const fake: Fake = { access, answer, refuse: false, calls: [], photos };
+      const fake: Fake = { access, answer, refuse: false, calls: [], photos, update: { ready: false, store: false } };
       const gone = new Set<number>();
       Object.assign(window, { fakePhone: fake });
       window.twinPicsAndroid = {
@@ -64,6 +67,12 @@ async function openPhone(page: Page, access: Fake['access'], answer: Fake['answe
           stop: (done) => void fake.calls.push(`fond fin ${done ? `${done.title} – ${done.text}` : 'arrêtée'}`),
         },
         openSettings: () => void fake.calls.push('réglages'),
+        updates: {
+          status: async () => fake.update,
+          onChange: (fn) => ((fake.updateChanged = fn), () => undefined),
+          confirm: () => void fake.calls.push('page ouverte'),
+          apply: () => void fake.calls.push('mise à jour'),
+        },
         models: models
           ? {
               load: async (kind, onBytes, onTune) => {
@@ -365,4 +374,22 @@ test('analyse arrêtée : le service d’arrière-plan s’arrête, pas de « An
   await page.getByRole('button', { name: 'Arrêter' }).click();
   await expect(page.getByRole('button', { name: /^Analyser/ })).toBeVisible();
   expect((await calls(page)).filter((c) => c.startsWith('fond'))).toEqual(['fond Twin Pics analyse tes photos', 'fond fin arrêtée']);
+});
+
+test('nouvelle version de l’interface : annoncée sur la page de départ, installée d’un bouton (0.15)', async ({ page }) => {
+  await openPhone(page, 'all');
+  // La page confirme qu'elle marche : sans cela, le téléphone reviendrait à la version précédente.
+  await expect.poll(() => calls(page)).toContain('page ouverte');
+  await expect(page.getByText('Une nouvelle version est prête.')).toHaveCount(0);
+  const say = (s: { ready: boolean; store: boolean }) => page.evaluate((x) => (window as unknown as { fakePhone: Fake }).fakePhone.updateChanged!(x), s);
+  await say({ ready: true, store: false });
+  await expect(page.getByText('Une nouvelle version est prête. Tes choix et l’analyse sont gardés.')).toBeVisible();
+  await noScroll(page);
+  await page.getByRole('button', { name: 'Mettre à jour' }).click();
+  expect(await calls(page)).toContain('mise à jour');
+
+  // Version qui a besoin de fonctions natives plus récentes : par le Play Store.
+  await say({ ready: false, store: true });
+  await expect(page.getByText('La prochaine version a besoin d’une mise à jour par le Play Store.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ouvrir le Play Store' })).toHaveAttribute('href', /io\.github\.daviddza\.twinpics$/);
 });

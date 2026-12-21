@@ -1,5 +1,5 @@
 import { LANG, LANG_NAMES, LANGS, T, setLanguage, type Lang } from '../i18n';
-import { RELEASES_URL, android, desktop } from '../platform';
+import { APP_VERSION, RELEASES_URL, android, desktop } from '../platform';
 
 export function Footer() {
   return (
@@ -26,6 +26,7 @@ export function Footer() {
         <a href="https://github.com/DavidDZA/twin-pics" target="_blank" rel="noreferrer">
           GitHub
         </a>
+        {APP_VERSION && <span className="muted">{T.version(APP_VERSION)}</span>}
       </span>
     </footer>
   );

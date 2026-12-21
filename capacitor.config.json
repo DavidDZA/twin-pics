@@ -4,5 +4,10 @@
   "webDir": "dist",
   "android": {
     "minWebViewVersion": 111
+  },
+  "plugins": {
+    "WebUpdate": {
+      "site": "https://daviddza.github.io/twin-pics/"
+    }
   }
 }

@@ -9,6 +9,7 @@ import { GalleryPicker } from './GalleryPicker';
 import type { GalleryState } from './useGallery';
 import { FolderList } from './FolderList';
 import { TwinCards } from './TwinCards';
+import { UpdateNotice } from './UpdateNotice';
 
 interface Props {
   canPick: boolean;
@@ -39,6 +40,7 @@ export function StartScreen({ canPick, gallery, folders, onFolders, similar, onS
       <p className="lead">{T.app.tagline}</p>
       <p className="muted">{android ? T.android.privacy : T.app.privacy}</p>
 
+      {android?.updates && <UpdateNotice updates={android.updates} />}
       {gallery && <GalleryPicker gallery={gallery} onAnalyze={onAnalyze} />}
       {folders.length > 0 && <FolderList folders={folders} onFolders={onFolders} />}
 

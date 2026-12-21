@@ -12,10 +12,15 @@ import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.ServerPath;
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
-/** L'appli Android : le site construit (dist/) dans une WebView, et la galerie du téléphone (GalleryPlugin). */
+/**
+ * L'appli Android : l'interface (dist/, la même que le site) dans une WebView, et les fonctions du téléphone : galerie
+ * (GalleryPlugin), modèles (ModelsPlugin), interface mise à jour depuis le site (WebUpdatePlugin).
+ */
 public class MainActivity extends BridgeActivity {
 
     @Override
@@ -23,6 +28,9 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(GalleryPlugin.class);
         registerPlugin(ModelsPlugin.class);
+        registerPlugin(WebUpdatePlugin.class);
+        File web = WebUpdatePlugin.start(this);
+        if (web != null) bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, web.getPath()));
         super.onCreate(savedInstanceState);
         if (bridge == null) return; // Pas de WebView sur l'appareil.
 

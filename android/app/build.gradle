@@ -40,6 +40,8 @@ dependencies {
     // Moteur natif des modèles (ModelsPlugin, 0.13) : plusieurs cœurs, hors de la WebView.
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
     testImplementation "junit:junit:$junitVersion"
+    // Le vrai org.json (celui d'Android n'existe pas hors du téléphone) : WebVersionsTest.
+    testImplementation 'org.json:json:20240303'
 }
 
 apply from: 'capacitor.build.gradle'

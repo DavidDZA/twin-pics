@@ -7,7 +7,7 @@ import { T, num } from './i18n';
 import { canPickDirectory, listDirectory, listFileList, mergeListings, type Listing } from './lib/files';
 import { addFolder, folderLabels, folderName, uniqueNames, type Folder } from './lib/folders';
 import { scan, type Progress, type ScanResult } from './lib/scan';
-import { getMeta, setMeta } from './lib/db';
+import { db, getMeta, setMeta } from './lib/db';
 import { notify } from './lib/notify';
 import { android, desktop, listDesktop, readRemoveSettings } from './platform';
 import { listGallery } from './platform/android';
@@ -97,6 +97,11 @@ export default function App() {
     lastScreen.current = screen.name;
     if (android && screen.name === 'start' && before !== 'start' && gallery.access && gallery.access !== 'none') void gallery.refresh().catch(() => undefined);
   }, [screen.name, gallery]);
+
+  // Android : l'interface s'est ouverte et lit sa base ; cette version est adoptée (sinon, retour à la précédente).
+  useEffect(() => {
+    if (android?.updates) void db.open().then(() => android!.updates!.confirm(), () => undefined);
+  }, []);
 
   useEffect(() => {
     // Un dossier choisi avant la fin de la lecture l'emporte.
