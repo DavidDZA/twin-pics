@@ -6,9 +6,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import sharp from 'sharp';
-import { analysisSize, dHash, grayFromRGBA, hamming, SHARPNESS_SIZE } from '../../src/lib/imagehash';
-import { measureQuality, type Quality } from '../../src/lib/quality';
-import { isFlat } from '../../src/lib/groups';
+import { analysisSize, dHash, grayFromRGBA, hamming, SHARPNESS_SIZE } from '../../src/analysis/imagehash';
+import { measureQuality, type Quality } from '../../src/analysis/quality';
+import { isFlat } from '../../src/analysis/pairs';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const OUT = join(ROOT, 'test-results', 'empreintes.json');

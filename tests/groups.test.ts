@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildGroups, DEFAULTS, findPairs, groupId, LIMITS, type PhotoInfo } from '../src/lib/groups';
-import { needsVector } from '../src/lib/scan';
-import type { PhotoRow } from '../src/lib/db';
+import { buildGroups, DEFAULTS, groupId } from '../src/cleanup/groups';
+import { findPairs, LIMITS, type PhotoInfo } from '../src/analysis/pairs';
+import { needsVector } from '../src/analysis/scan';
+import type { PhotoRow } from '../src/core/db';
 
 const MIN = 60_000;
 let n = 0;

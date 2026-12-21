@@ -1,6 +1,6 @@
 /** Worker du banc de mesure : charge le modèle sur le périphérique demandé, puis calcule les vecteurs d'images. */
 import { env, pipeline, RawImage, type ImageFeatureExtractionPipeline } from '@huggingface/transformers';
-import { EMBED_MODEL } from '../../src/lib/model';
+import { EMBED_MODEL } from '../../src/analysis/model';
 
 env.allowLocalModels = false;
 let extractor: ImageFeatureExtractionPipeline;

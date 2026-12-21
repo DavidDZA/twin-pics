@@ -9,7 +9,7 @@
  */
 import { copyFile, mkdir, rename, stat, unlink } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative } from 'node:path';
-import { baseName, rootOf } from '../src/lib/folders';
+import { baseName, rootOf } from '../src/platform/folders';
 import type { Move, RemoveOutcome, RemoveRequest } from '../src/platform/bridge';
 import { isInside, toNative, toSlash } from './paths';
 

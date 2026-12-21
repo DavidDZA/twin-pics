@@ -4,7 +4,7 @@
  * phrases : une photo de vacances doit trouver une phrase qui lui ressemble plus qu'un ticket ou une capture.
  *
  * Les vecteurs de ces phrases sont calculés une fois (`node tools/inutiles/calibrer.mjs --phrases`) et livrés avec
- * l'appli (`src/lib/junkPrompts.json`) : l'utilisateur ne télécharge que la partie « image » du modèle.
+ * l'appli (`src/cleanup/junkPrompts.json`) : l'utilisateur ne télécharge que la partie « image » du modèle.
  */
 export type PromptCategory = 'photo' | 'document' | 'receipt' | 'screenshot' | 'meme' | 'accident';
 

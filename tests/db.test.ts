@@ -13,7 +13,7 @@ it('base de la version 0.4 reprise : le tri des photos inutiles passe dans sa ta
   await old.table('labels').put({ groupId: '1abc', verdict: 'wrong', kind: 'near', keys: ['a', 'c'], at: 1 });
   old.close();
 
-  const { db } = await import('../src/lib/db');
+  const { db } = await import('../src/core/db');
   expect((await db.junkMarks.toArray()).map((r) => [r.key, r.mark])).toEqual([['b', 'keep']]);
   expect((await db.marks.get('a'))?.mark).toBe('remove');
   expect(await db.photos.count()).toBe(1);

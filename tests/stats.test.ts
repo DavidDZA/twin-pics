@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DICTS, LANGS } from '../src/i18n';
-import { add, atLeast, BADGES, FAMILIES, inLastMinute, measure, newlyEarned, NO_STATS, sortedStats } from '../src/lib/stats';
-import { onNotice } from '../src/lib/notify';
-import { addStats, countScan, countSwipe, readStats } from '../src/lib/statsStore';
+import { add, atLeast, BADGES, FAMILIES, inLastMinute, measure, newlyEarned, NO_STATS, sortedStats } from '../src/core/stats';
+import { onNotice } from '../src/core/notify';
+import { addStats, countScan, countSwipe, readStats } from '../src/core/statsStore';
 
 describe('badges', () => {
   it('cinquante, tous différents, gagnables, nommés dans chaque langue', () => {

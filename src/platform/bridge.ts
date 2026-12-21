@@ -1,4 +1,4 @@
-import type { BackgroundApi } from '../lib/background';
+import type { BackgroundApi } from '../analysis/background';
 
 /**
  * Ce que l'appli PC (Electron) donne à l'interface : `window.twinPics`, défini par `electron/preload.ts`. Les chemins

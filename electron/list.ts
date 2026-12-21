@@ -1,10 +1,10 @@
 /**
  * Les photos d'un ou plusieurs dossiers, sous-dossiers compris (appli PC). Mêmes règles que le site
- * (`src/lib/filetypes.ts`) : corbeilles, dossiers système et dossier « À supprimer » de l'appli ignorés.
+ * (`src/platform/filetypes.ts`) : corbeilles, dossiers système et dossier « À supprimer » de l'appli ignorés.
  */
 import { opendir, realpath, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { fileType, isSkippedDir } from '../src/lib/filetypes';
+import { fileType, isSkippedDir } from '../src/platform/filetypes';
 import type { DesktopListing } from '../src/platform/bridge';
 import { isInside, toSlash } from './paths';
 

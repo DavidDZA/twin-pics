@@ -1,6 +1,6 @@
 /** Images d'essai générées (formes au hasard, reproductibles) et leur analyse avec le code de l'appli, sous Node. */
 import sharp from 'sharp';
-import { analysisSize, dHash, grayFromRGBA, SHARPNESS_SIZE, sharpness } from '../src/lib/imagehash';
+import { analysisSize, dHash, grayFromRGBA, SHARPNESS_SIZE, sharpness } from '../src/analysis/imagehash';
 
 /** Générateur pseudo-aléatoire reproductible. */
 export function rng(seed: number) {
@@ -56,7 +56,7 @@ export async function analyzeBuffer(buf: Buffer) {
 
 /** Mesures de qualité d'une image (version de 1024 px), comme le worker d'analyse. */
 export async function qualityOf(buf: Buffer) {
-  const { measureQuality } = await import('../src/lib/quality');
+  const { measureQuality } = await import('../src/analysis/quality');
   const meta = await sharp(buf).metadata();
   const big = analysisSize(meta.width!, meta.height!, SHARPNESS_SIZE);
   return measureQuality(await grayAt(buf, big), big.width, big.height);

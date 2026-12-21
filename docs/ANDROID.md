@@ -4,9 +4,10 @@ Le téléphone de l'utilisateur est professionnel (pas d'APK hors magasin) : les
 Play Console, comme Rank It All. Le test interne n'est pas soumis à l'examen complet de Google ; l'appli arrive en quelques
 minutes sur les comptes choisis.
 
-## État au 15/12/2026 (version 0.14.0)
+## État au 21/12/2026 (version 0.15.1)
 
-La 0.14 (photos par personne) ne change rien sur Android : la fonction n'y est pas encore proposée.
+Appli gardée pour l'utilisateur, en test interne : pas de publication sur le Store. Depuis la 0.15, elle met elle-même son
+interface à jour depuis le site (§ 3). Les photos par personne (0.14) n'y sont pas encore proposées.
 
 | Étape | État |
 |---|---|
@@ -24,8 +25,10 @@ La 0.14 (photos par personne) ne change rien sur Android : la fonction n'y est p
 | 0.13.2 : analyse en arrière-plan (écran éteint, autre appli ; notification) ; le téléphone essaie plusieurs façons de calculer les modèles et garde la plus rapide (ARCHITECTURE § 2.3 et § 3.7) | fait (03/12) |
 | 0.13.2 essayée : DINOv2 438 ms et MobileCLIP 449 ms par photo ; premier départ confus (barre figée à « 199 Mo / 199 Mo » pendant les essais ; après « Arrêter », téléchargement repris de zéro ou « Préparation du modèle » sans fin) | mesuré (03/12) |
 | 0.13.3 : étape « Essais de vitesse du téléphone : n / 9 », téléchargement et essais repris où ils en étaient, essai bloquant écarté (ARCHITECTURE § 3.7) | fait (03/12) |
-| 0.13.3 dans la Play Console, puis : analyse écran éteint (pas encore relevé), premier départ sur un téléphone neuf ou après réinstallation | **à faire** par l'utilisateur (§ 3) |
-| Fiche du Store, test fermé (14 jours), production | plus tard (ROADMAP § 5) |
+| 0.15 : l'interface se met à jour depuis le site, données gardées (ARCHITECTURE § 2.4), essayé sur le téléphone simulé | fait (21/12) |
+| Importer cet AAB (0.15 ou plus récent) par-dessus l'appli, sans la désinstaller | **à faire** par l'utilisateur (§ 3) |
+| Analyse de toute la galerie écran éteint | **à faire** par l'utilisateur |
+| Fiche du Store, test fermé (14 jours), production | pas prévu (usage personnel) |
 
 **Vérifié sur le téléphone simulé** (Android 15, WebView 124) : autorisation, liste de la galerie, analyse, photos d'origine
 affichées, paysage, corbeille d'Android refusée puis acceptée, annulation, bouton Retour jusqu'à l'arrière-plan ; depuis la

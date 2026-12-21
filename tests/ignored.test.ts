@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelRow, MarkRow } from '../src/lib/db';
-import { buildGroups, DEFAULTS, findPairs, groupId, type PhotoInfo } from '../src/lib/groups';
-import { coveringLabels, ignoredKeys, keptKeys, keptTogether, splitIgnored, wrongLabels } from '../src/lib/ignored';
+import type { LabelRow, MarkRow } from '../src/core/db';
+import { buildGroups, DEFAULTS, groupId } from '../src/cleanup/groups';
+import { findPairs, type PhotoInfo } from '../src/analysis/pairs';
+import { coveringLabels, ignoredKeys, keptKeys, keptTogether, splitIgnored, wrongLabels } from '../src/cleanup/ignored';
 
 const p = (path: string, sha: string): PhotoInfo => ({ key: path, path, name: path, size: 100, lastModified: 1, sha });
 const groupsOf = (photos: PhotoInfo[]) => buildGroups(photos, findPairs(photos), DEFAULTS);

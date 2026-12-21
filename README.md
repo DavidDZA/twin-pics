@@ -4,11 +4,11 @@ Retrouver les photos en double et garder la meilleure ; retrouver ses photos sel
 envoyée sur un serveur. Gratuit, sans publicité, open source. En 6 langues (français, anglais, espagnol, allemand,
 italien, portugais du Brésil), selon l'appareil ou au choix.
 
-**État : appli PC** (version 0.14.0, 15/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons** et les
+**État : appli PC** (version 0.15.1, 21/12/2026) : une appli Windows avec d'un côté le ménage, les **doublons** et les
 **photos inutiles** (floues, ratées, captures d'écran, documents…) d'un ou plusieurs dossiers, et de l'autre les **photos par
 personne** (nouveau). Le ménage fait trier (garder une photo,
 plusieurs ou aucune) et supprime ce qui doit l'être, après un récapitulatif. Le site web reste là pour essayer (il
-trouve et trie, il ne supprime pas). L'**appli Android** est en essai (pas encore sur le Play Store) : la galerie du téléphone,
+trouve et trie, il ne supprime pas). L'**appli Android** est à usage personnel (test interne, pas sur le Play Store) : la galerie du téléphone,
 les doublons et les photos inutiles, suppression dans la corbeille du téléphone (pas encore les photos par personne). Pas de version Mac ni iPhone.
 
 ## Ce qu'il trouve
@@ -48,7 +48,7 @@ Lou… »), l'âge s'affiche sur chaque année.
 
 ## Utilisation
 
-1. **Appli PC** : télécharger `Twin.Pics.0.14.0.exe` dans les
+1. **Appli PC** : télécharger `Twin.Pics.0.15.1.exe` dans les
    [*Releases*](https://github.com/DavidDZA/twin-pics/releases/latest). Rien à installer : la première ouverture se
    décompresse (une barre, 10 à 35 s), les suivantes sont immédiates (l'appli reste dans
    `%LOCALAPPDATA%\Twin Pics Portable`). Windows peut afficher « Windows a protégé votre ordinateur » (appli non
@@ -100,7 +100,10 @@ Le tri se fait en duels et en swipe (la grille reste possible), en portrait ou e
 possible pour les photos (les actions rares sous « Plus d'actions »). Les photos supprimées vont dans la
 **corbeille du téléphone** (30 jours), après la confirmation d'Android. L'analyse continue écran éteint ou dans une autre
 appli (service au premier plan et sa notification, depuis la 0.13.2). Comme sur PC,
-les photos similaires et les documents sont cochés au premier lancement (un modèle à télécharger), décochables. Mise en route :
+les photos similaires et les documents sont cochés au premier lancement (un modèle à télécharger), décochables.
+
+**Mises à jour** (depuis la 0.15) : l'appli télécharge toute seule la nouvelle version du site et l'annonce sur la page de départ
+(« Mettre à jour ») ; l'analyse, le tri et les stats restent. La version ouverte est écrite en bas de page. Mise en route :
 [docs/ANDROID.md](docs/ANDROID.md).
 
 ## Développement
@@ -122,7 +125,7 @@ cd android && ./gradlew testDebugUnitTest  # essais Java du moteur natif (Models
 E2E_MODELE=1 npm run e2e   # avec les tests des photos similaires (télécharge le modèle) ; marche aussi avec e2e:pc
 npm run icon     # refaire l'icône de l'exe (build/) depuis public/favicon.svg ; icon:android : celle d'Android
 node tools/vitesse/mesure.mjs [dossier]   # banc de mesure de vitesse (décodage, modèle processeur / carte graphique)
-node tools/inutiles/calibrer.mjs --phrases          # vecteurs des phrases de MobileCLIP → src/lib/junkPrompts.json
+node tools/inutiles/calibrer.mjs --phrases          # vecteurs des phrases de MobileCLIP → src/cleanup/junkPrompts.json
 node tools/inutiles/calibrer.mjs [dossier] [nombre] # photos inutiles trouvées dans un dossier (seuils), test-results/
 node tools/inutiles/planche.mjs <raison>            # planche contact des photos retenues par une raison
 node tools/doublons/empreintes.mjs [dossier]        # paires quasi identiques, retenues ou refusées (photos vides)
@@ -133,11 +136,12 @@ Stack : Vite, React, TypeScript, Dexie (IndexedDB), exifr, Transformers.js et ON
 electron-builder (appli PC), Capacitor et ONNX Runtime pour Android (appli Android), Vitest, Playwright, JUnit. Toutes les dépendances sont des `devDependencies` : l'interface est
 empaquetée par Vite, l'exe n'embarque aucun `node_modules`.
 
-Fonctionnement détaillé : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Suite du projet : [docs/ROADMAP.md](docs/ROADMAP.md).
+Fonctionnement et rangement du code : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Suite du projet :
+[docs/ROADMAP.md](docs/ROADMAP.md) ; versions passées : [docs/HISTORIQUE.md](docs/HISTORIQUE.md).
 
 ## Déploiement
 
-- **Site** : chaque push sur `main` déploie sur GitHub Pages via `.github/workflows/deploy.yml`
+- **Site, et interface de l'appli Android** : chaque push sur `main` déploie sur GitHub Pages via `.github/workflows/deploy.yml`
   (Settings → Pages → Source : **GitHub Actions**).
 - **Appli PC** : à chaque push sur `main` avec une **nouvelle version** dans `package.json`, `.github/workflows/release.yml`
   teste, construit l'exe portable sous Windows, l'ouvre pour l'essayer et crée la release `vX.Y.Z` (Actions → Appli PC → Run workflow pour la
@@ -145,7 +149,7 @@ Fonctionnement détaillé : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Suite 
   par `npm run e2e:exe`.
 
 - **Appli Android** : `.github/workflows/android.yml` compile, essaie l'appli sur un téléphone simulé et, sur `main`, signe
-  `twin-pics.aab` pour la Play Console (secrets `ANDROID_KEYSTORE_*`, [docs/ANDROID.md](docs/ANDROID.md)).
+  `twin-pics.aab` pour la Play Console, à importer seulement quand le code natif change (secrets `ANDROID_KEYSTORE_*`, [docs/ANDROID.md](docs/ANDROID.md)).
 
 ## Licence
 

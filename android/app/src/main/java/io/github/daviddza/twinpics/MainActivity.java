@@ -40,7 +40,7 @@ public class MainActivity extends BridgeActivity {
         // avec le service au premier plan (AnalysisService), Android ne la ralentit ni ne la ferme.
         bridge.getWebView().setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
 
-        // Bouton Retour : la page ferme ce qui est ouvert (src/lib/back.ts) ; sinon, l'appli passe en arrière-plan.
+        // Bouton Retour : la page ferme ce qui est ouvert (src/core/back.ts) ; sinon, l'appli passe en arrière-plan.
         OnBackPressedCallback back = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {

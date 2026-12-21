@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildGroups, DEFAULTS, findPairs, type Group, type PhotoInfo } from '../src/lib/groups';
+import { buildGroups, DEFAULTS, type Group } from '../src/cleanup/groups';
+import { findPairs, type PhotoInfo } from '../src/analysis/pairs';
 import {
   allAs,
   challenger,
@@ -14,7 +15,7 @@ import {
   suggestionOnly,
   toggle,
   type Mark,
-} from '../src/lib/choices';
+} from '../src/cleanup/choices';
 
 /** Trois copies exactes (l'originale, la copie WhatsApp, « Copie ») et deux autres copies exactes. */
 function setup() {

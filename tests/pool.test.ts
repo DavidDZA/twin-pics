@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Limiter, WorkerPool, type WorkerLike } from '../src/lib/pool';
+import { Limiter, WorkerPool, type WorkerLike } from '../src/analysis/pool';
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 

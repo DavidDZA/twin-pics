@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { backgroundReporter, type BackgroundApi } from '../src/lib/background';
-import { progressLine } from '../src/components/scanText';
+import { backgroundReporter, type BackgroundApi } from '../src/analysis/background';
+import { progressLine } from '../src/start/scanText';
 import { T, bytes, num } from '../src/i18n';
 
 /**

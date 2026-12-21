@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { photoJpeg, photoSvg, qualityOf } from './images';
-import { buildJunkGroups, clipScores, junkReasons, JUNK_DEFAULTS, type JunkParams, type JunkPrompts, type JunkReason } from '../src/lib/junk';
-import { initialChoice, pendingRemoval } from '../src/lib/choices';
-import type { PhotoInfo } from '../src/lib/groups';
-import type { Quality } from '../src/lib/quality';
-import prompts from '../src/lib/junkPrompts.json';
+import { buildJunkGroups, clipScores, junkReasons, JUNK_DEFAULTS, type JunkParams, type JunkPrompts, type JunkReason } from '../src/cleanup/junk';
+import { initialChoice, pendingRemoval } from '../src/cleanup/choices';
+import type { PhotoInfo } from '../src/analysis/pairs';
+import type { Quality } from '../src/analysis/quality';
+import prompts from '../src/cleanup/junkPrompts.json';
 
 const P = JUNK_DEFAULTS;
 const good: Quality = { sharp: 4000, lum: 120, dark: 0.05, bright: 0.02, contrast: 60 };

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { changes, edit, forget, ignore, name, refuse, type Answers } from '../src/lib/answers';
-import { byYear, countPeople, together, whoIsOn } from '../src/lib/album';
-import { toResult, type PeoplePhoto } from '../src/lib/faceScan';
-import { FACE_VERSION, faceId, photoStamp, type PhotoFacesRow } from '../src/lib/faces';
-import type { FoundFile } from '../src/lib/files';
-import { alignFace, decodeYunet, DETECT_SIZE, FACE_SIZE, faceTransform } from '../src/lib/faceGeometry';
-import { nameDay } from '../src/lib/nameDate';
-import { dot, Grouper, groupFaces, likePerson, portraits, recognize, type FaceInfo } from '../src/lib/people';
+import { changes, edit, forget, ignore, name, refuse, type Answers } from '../src/people/answers';
+import { byYear, countPeople, together, whoIsOn } from '../src/people/album';
+import { toResult, type PeoplePhoto } from '../src/people/faceScan';
+import { FACE_VERSION, faceId, photoStamp, type PhotoFacesRow } from '../src/people/faces';
+import type { FoundFile } from '../src/platform/listing';
+import { alignFace, decodeYunet, DETECT_SIZE, FACE_SIZE, faceTransform } from '../src/people/faceGeometry';
+import { nameDay } from '../src/analysis/nameDate';
+import { dot, Grouper, groupFaces, likePerson, portraits, recognize, type FaceInfo } from '../src/people/recognize';
 
 const SIZE = 64;
 /** Vecteur de longueur 1 à partir de quelques axes : `{ 0: 1, 5: 0.5 }`. */

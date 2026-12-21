@@ -1,8 +1,8 @@
 /** Appli Android : dossiers de la galerie, corbeille du téléphone, bouton Retour (code pur, fausse galerie). */
 import { describe, expect, it } from 'vitest';
-import { albumsOf, selectPhotos } from '../src/lib/albums';
-import { goBack, pushBack } from '../src/lib/back';
-import { listGallery, trashPhotos, untrashPhotos } from '../src/platform/android';
+import { albumsOf, selectPhotos } from '../src/platform/albums';
+import { goBack, pushBack } from '../src/core/back';
+import { listGallery, trashPhotos, untrashPhotos } from '../src/platform/phone';
 import type { GalleryPhoto } from '../src/platform/bridge';
 
 const photo = (id: number, path: string): GalleryPhoto => ({ id, path, size: 1000 + id, lastModified: 1 });

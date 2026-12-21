@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DICTS, LANGS, bytes, deviceLang, duration } from '../src/i18n';
 import { readFileSync } from 'node:fs';
-import { REMOVE_DIR_PREFIX, isSkippedDir } from '../src/lib/filetypes';
+import { REMOVE_DIR_PREFIX, isSkippedDir } from '../src/platform/filetypes';
 
 type Tree = { [k: string]: unknown };
 

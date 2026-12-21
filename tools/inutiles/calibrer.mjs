@@ -1,6 +1,6 @@
 /**
  * Lance `calibrer.ts` (construit par esbuild, comme le processus principal de l'appli PC). Exemples :
- *   node tools/inutiles/calibrer.mjs --phrases          vecteurs des phrases → src/lib/junkPrompts.json
+ *   node tools/inutiles/calibrer.mjs --phrases          vecteurs des phrases → src/cleanup/junkPrompts.json
  *   node tools/inutiles/calibrer.mjs "photos test" 400  mesure 400 photos du dossier → test-results/calibrage.json
  */
 import { build } from 'esbuild';

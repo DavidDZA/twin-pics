@@ -10,6 +10,7 @@ import { es } from './es';
 import { de } from './de';
 import { it } from './it';
 import { pt } from './pt';
+import { readSetting, saveSetting } from '../core/settings';
 
 export type { Dict };
 
@@ -27,16 +28,6 @@ export const LANG_NAMES: Record<Lang, string> = {
   pt: 'Português (Brasil)',
 };
 
-const LANG_KEY = 'app-lang';
-
-function stored(): string | null {
-  try {
-    return localStorage.getItem(LANG_KEY);
-  } catch {
-    return null;
-  }
-}
-
 const isLang = (l: string | null | undefined): l is Lang => !!l && (LANGS as readonly string[]).includes(l);
 
 /** Langue de l'appareil : la première des langues préférées qui est traduite, sinon l'anglais. */
@@ -48,7 +39,7 @@ export function deviceLang(prefs: readonly string[] = typeof navigator === 'unde
   return 'en';
 }
 
-const choice = stored();
+const choice = readSetting('lang');
 export const LANG: Lang = isLang(choice) ? choice : deviceLang();
 export const T: Dict = DICTS[LANG];
 
@@ -56,11 +47,7 @@ export const T: Dict = DICTS[LANG];
 export const LOCALE = LANG === 'pt' ? 'pt-BR' : LANG;
 
 export function setLanguage(lang: Lang): void {
-  try {
-    localStorage.setItem(LANG_KEY, lang);
-  } catch {
-    // Stockage indisponible : le choix ne sera pas retenu.
-  }
+  saveSetting('lang', lang);
   location.reload();
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampZoom, FIT, pinch, wheelFactor, ZOOM_MAX, zoomAt } from '../src/lib/zoom';
+import { clampZoom, FIT, pinch, wheelFactor, ZOOM_MAX, zoomAt } from '../src/core/zoom';
 
 /** Où tombe à l'écran un point de la photo (compté à partir de son centre, à la taille entière). */
 const onScreen = (z: typeof FIT, x: number, y: number) => ({ x: z.x + x * z.scale, y: z.y + y * z.scale });

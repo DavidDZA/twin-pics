@@ -2,7 +2,7 @@
  * Calibrage des photos « inutiles », sous Node (lancé par `node tools/inutiles/calibrer.mjs`) :
  *
  * - `--phrases` : calcule les vecteurs des phrases (`prompts.ts`) avec la partie « texte » de MobileCLIP et les écrit
- *   dans `src/lib/junkPrompts.json` (livré avec l'appli) ;
+ *   dans `src/cleanup/junkPrompts.json` (livré avec l'appli) ;
  * - `[dossier] [nombre]` : mesure les photos d'un dossier comme l'appli (qualité, MobileCLIP fp32 sur le processeur) et
  *   écrit `test-results/calibrage.json` (mesures et probabilités de chaque photo) ; affiche les répartitions et les
  *   photos retenues par chaque raison, pour choisir les seuils (`JUNK_DEFAULTS`).
@@ -12,14 +12,15 @@ import exifr from 'exifr';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import sharp from 'sharp';
-import { analysisSize, grayFromRGBA, SHARPNESS_SIZE } from '../../src/lib/imagehash';
-import { measureQuality } from '../../src/lib/quality';
-import { CLIP_MODEL, clipScores, junkReasons, JUNK_DEFAULTS, type JunkPrompts } from '../../src/lib/junk';
+import { analysisSize, grayFromRGBA, SHARPNESS_SIZE } from '../../src/analysis/imagehash';
+import { measureQuality } from '../../src/analysis/quality';
+import { clipScores, junkReasons, JUNK_DEFAULTS, type JunkPrompts } from '../../src/cleanup/junk';
+import { CLIP_MODEL } from '../../src/analysis/model';
 import { PROMPTS } from './prompts';
 
 env.allowLocalModels = false;
 const ROOT = join(import.meta.dirname, '..', '..');
-const PROMPTS_FILE = join(ROOT, 'src', 'lib', 'junkPrompts.json');
+const PROMPTS_FILE = join(ROOT, 'src', 'cleanup', 'junkPrompts.json');
 
 function normalize(v: ArrayLike<number>): number[] {
   let n = 0;

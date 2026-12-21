@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
-import { analysisSize, cosine, dHash, grayVariance, hamming, hashWords, isUniformHash, normalize, popcount32, sharpness } from '../src/lib/imagehash';
+import { analysisSize, cosine, dHash, grayVariance, hamming, hashWords, isUniformHash, normalize, popcount32, sharpness } from '../src/analysis/imagehash';
 import { analyzeBuffer, photoJpeg } from './images';
 
 describe('outils', () => {

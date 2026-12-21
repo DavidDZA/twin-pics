@@ -1,8 +1,9 @@
 /** Plusieurs dossiers : la liste (jamais deux fois les mêmes photos), l'ordre, les noms affichés. */
 import { afterEach, describe, expect, it } from 'vitest';
-import { addFolder, baseName, dropIndex, folderLabels, folderName, insidePath, moveTo, rootOf, uniqueNames, type Folder } from '../src/lib/folders';
-import { setDisplayRoots, shortPath } from '../src/lib/display';
-import { listFileList, mergeListings } from '../src/lib/files';
+import { addFolder, baseName, dropIndex, folderLabels, folderName, insidePath, moveTo, rootOf, uniqueNames, type Folder } from '../src/platform/folders';
+import { setDisplayRoots, shortPath } from '../src/core/display';
+import { mergeListings } from '../src/platform/listing';
+import { listFileList } from '../src/platform/web';
 
 const pc = (path: string): Folder => ({ kind: 'desktop', path });
 const paths = (list: Folder[]) => list.map((f) => (f.kind === 'desktop' ? f.path : folderName(f)));

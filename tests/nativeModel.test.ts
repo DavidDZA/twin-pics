@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { loadNative, NATIVE_IDS, NATIVE_SIDE, nativeId, nativeWorker, squareRgb, toBase64 } from '../src/lib/nativeModel';
-import type { EmbedMessage } from '../src/lib/messages';
+import { loadNative, NATIVE_IDS, NATIVE_SIDE, nativeId, nativeWorker, squareRgb, toBase64 } from '../src/analysis/nativeModel';
+import type { EmbedMessage } from '../src/analysis/messages';
 import type { NativeKind, NativeModels } from '../src/platform/bridge';
-import { embedId } from '../src/lib/model';
-import { clipId } from '../src/lib/junk';
+import { embedId, clipId } from '../src/analysis/model';
 
 /**
  * Moteur natif des modèles (appli Android, 0.13), côté page : la photo envoyée au téléphone (carré RVB de 256 px), le

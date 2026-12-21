@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { modelWorkers, PhotoProgress } from '../src/lib/pool';
-import { gpuDtype } from '../src/lib/model';
+import { modelWorkers, PhotoProgress } from '../src/analysis/pool';
+import { gpuDtype } from '../src/analysis/model';
 import { shortTime } from '../src/i18n';
 
 /**

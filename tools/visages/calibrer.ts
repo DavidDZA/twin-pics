@@ -13,9 +13,9 @@ import { join } from 'node:path';
 import exifr from 'exifr';
 import * as ort from 'onnxruntime-node';
 import sharp from 'sharp';
-import { alignFace, decodeYunet, DETECT_SIZE, FACE_SIZE } from '../../src/lib/faceGeometry';
-import { ASK_MIN_PX, ASK_MIN_SCORE, FACE_MIN_PX, FACE_MIN_SCORE, FACE_MODEL_URL } from '../../src/lib/faces';
-import { AUTO_MIN, dot, recognize, type FaceInfo, type FaceTag } from '../../src/lib/people';
+import { alignFace, decodeYunet, DETECT_SIZE, FACE_SIZE } from '../../src/people/faceGeometry';
+import { ASK_MIN_PX, ASK_MIN_SCORE, FACE_MIN_PX, FACE_MIN_SCORE, FACE_MODEL_URL } from '../../src/people/faces';
+import { AUTO_MIN, dot, recognize, type FaceInfo, type FaceTag } from '../../src/people/recognize';
 
 interface Row {
   file: string;
@@ -49,7 +49,7 @@ async function find(): Promise<Row[]> {
     writeFileSync(modelPath, Buffer.from(await (await fetch(FACE_MODEL_URL)).arrayBuffer()));
   }
   const open = (p: string) => ort.InferenceSession.create(p, { executionProviders: process.platform === 'win32' ? ['dml', 'cpu'] : ['cpu'], logSeverityLevel: 3 });
-  const yunet = await open(join(ROOT, 'src', 'models', 'yunet.onnx'));
+  const yunet = await open(join(ROOT, 'src', 'people', 'yunet.onnx'));
   const auraface = await open(modelPath);
   const rows: Row[] = [];
   const files = walk(dir);

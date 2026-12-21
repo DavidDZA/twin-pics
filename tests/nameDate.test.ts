@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameTime } from '../src/lib/nameDate';
+import { nameTime } from '../src/analysis/nameDate';
 
 const local = (y: number, mo: number, d: number, h: number, mi: number, s: number) => new Date(y, mo - 1, d, h, mi, s).getTime();
 

@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 import org.json.JSONException;
 
-/** La galerie, pour l'interface (src/platform/android.ts). Une seule question d'Android à la fois. */
+/** La galerie, pour l'interface (src/platform/phone.ts). Une seule question d'Android à la fois. */
 @CapacitorPlugin(name = "Gallery")
 public class GalleryPlugin extends Plugin {
 

@@ -43,7 +43,7 @@ import org.json.JSONException;
  * Le moteur natif des modèles (0.13) : ONNX Runtime pour Android, hors de la WebView, qui ne calcule que sur un cœur par
  * modèle (pas d'isolation cross-origin ; docs/ARCHITECTURE.md § 3.6). Ici, plusieurs cœurs (`Models.threads`).
  *
- * Pour l'interface (`src/lib/nativeModel.ts`) : `load` télécharge le modèle la première fois (événements `progress`) et le
+ * Pour l'interface (`src/analysis/nativeModel.ts`) : `load` télécharge le modèle la première fois (événements `progress`) et le
  * prépare ; `embed` calcule le vecteur d'une photo (carré RVB de 256 px, en base64) ; `release` libère un modèle et
  * coupe son téléchargement. Chaque modèle a sa file : une photo à la fois, calculée sur plusieurs cœurs.
  *
